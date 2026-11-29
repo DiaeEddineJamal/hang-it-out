@@ -117,14 +117,15 @@ src/HangItOut/
 - [x] Zoom on hover (grows in below the card, follows the pointer)
 
 ### Milestone 4 — search, shell, settings
-- [ ] OCR every screenshot as it hangs; search notes and links too
-- [ ] Ctrl+Alt+F search bar; Return copies newest match; "%d of %d"
-- [ ] Ctrl+Alt+T show/hide; both shortcuts rebindable
-- [ ] Explorer right-click: "Hang on Hang It Out" (pinned)
-- [ ] Tray menu: show/hide, take everything down / put back, screenshots options, open folder, hang what you copy, keep on line, size, bring the line down (pointer / new item / over full screen), zoom on hover, sounds, shortcuts, open at login, quit
-- [ ] First-run prompts: handle screenshots, hang what you copy, open at login
+- [x] Windows text recognition (on this PC) reads every screenshot as it hangs, one at a time, cached on disk; notes and links searched by their words
+- [x] Ctrl+Alt+F search field (Acrylic) under the line; non-matches rise off the line; Return copies the newest match; "%d of %d"
+- [x] Ctrl+Alt+T show/hide; both shortcuts changeable from the tray menu — the change dialog was not run in tests
+- [x] Explorer right-click "Hang on Hang It Out" (HKCU verb, under "Show more options" until packaged); a second launch hands files to the running app; hung by hand = pinned; text files copied in as notes — verb registration not run in tests (it writes the real registry)
+- [x] Fluent tray menu (WinUI MenuFlyout with icons, submenus, check marks): every setting, take everything down / put back, size, sounds, shortcuts, open at sign-in, quit
+- [x] First-run prompts (Mica dialogs): handle screenshots, hang what you copy, open at sign-in
 - [x] Hide while a full-screen app runs (unless enabled)
-- [ ] 15 languages
+- [x] 15 languages: English plus 14 translation tables (82 strings each), following Windows' display language
+- [x] Sounds: a tink on hang and a pop on letting go, synthesised in code
 
 ### Milestone 5 — ship
 - [ ] Own icon (the Tendedero icon is not licensed)

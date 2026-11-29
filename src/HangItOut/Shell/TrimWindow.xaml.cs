@@ -26,7 +26,12 @@ public sealed partial class TrimWindow : Window
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBar);
-        Caption.Text = $"Trim {Path.GetFileName(item.Path)}";
+        Caption.Text = Loc.F("Trim %@", Path.GetFileName(item.Path));
+        Title = Loc.T("Trim recording");
+        StartsAt.Text = Loc.T("Starts at");
+        EndsAt.Text = Loc.T("Ends at");
+        CancelButton.Content = Loc.T("Cancel");
+        SaveButton.Content = Loc.T("Save trimmed copy");
 
         var monitor = Win32.MonitorUnderCursor();
         var work = Win32.MonitorInfo(monitor).rcWork;
@@ -61,7 +66,7 @@ public sealed partial class TrimWindow : Window
     private void Update()
     {
         StartLabel.Text = Format(StartSlider.Value);
-        EndLabel.Text = $"{Format(EndSlider.Value)}  ·  {Format(EndSlider.Value - StartSlider.Value)} long";
+        EndLabel.Text = $"{Format(EndSlider.Value)}  ·  {Loc.F("%@ long", Format(EndSlider.Value - StartSlider.Value))}";
         SaveButton.IsEnabled = StartSlider.Value > 0.05 || EndSlider.Value < _duration - 0.05;
     }
 

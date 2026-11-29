@@ -19,6 +19,8 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
 
+    <!-- Our own Main: a second launch hands its files to the running app. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -34,6 +36,11 @@
     <PublishTrimmed>true</PublishTrimmed>
     <OptimizationPreference>Size</OptimizationPreference>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The app's words in each language, looked up by their English. -->
+    <EmbeddedResource Include="Strings\*.json" LogicalName="HangItOut.Strings.%(Filename).json" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />

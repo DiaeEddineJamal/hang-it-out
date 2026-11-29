@@ -29,12 +29,12 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
-                <TextBlock Text="Starts at" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock x:Name="StartsAt" Text="Starts at" Style="{StaticResource CaptionTextBlockStyle}" />
                 <Slider x:Name="StartSlider" StepFrequency="0.1" />
                 <TextBlock x:Name="StartLabel" Style="{StaticResource BodyStrongTextBlockStyle}" />
             </StackPanel>
             <StackPanel Grid.Column="1">
-                <TextBlock Text="Ends at" Style="{StaticResource CaptionTextBlockStyle}" />
+                <TextBlock x:Name="EndsAt" Text="Ends at" Style="{StaticResource CaptionTextBlockStyle}" />
                 <Slider x:Name="EndSlider" StepFrequency="0.1" />
                 <TextBlock x:Name="EndLabel" Style="{StaticResource BodyStrongTextBlockStyle}" />
             </StackPanel>

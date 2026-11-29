@@ -197,6 +197,20 @@ public sealed partial class CardView : UserControl
         _body.CenterPoint = new Vector3((float)(cw / 2), 0, 0);
     }
 
+    private bool _filteredOut;
+
+    /// Left out of a search, a photo rises out of sight instead of falling:
+    /// it is still on the line, and comes back down when the search ends.
+    internal void SetFilteredOut(bool outOfSearch)
+    {
+        if (_filteredOut == outOfSearch || Item.Falling) return;
+        _filteredOut = outOfSearch;
+        IsHitTestVisible = !outOfSearch;
+        var ease = Motion.EaseOut(_c);
+        _body.StartAnimation("Translation.Y", Motion.Ease(_c, outOfSearch ? -40f : 0f, 0.25, ease));
+        _body.StartAnimation("Opacity", Motion.Ease(_c, outOfSearch ? 0f : Item.Held ? 0.3f : 1f, 0.2, ease));
+    }
+
     /// Shows its pin, selection and held state as they are now.
     internal void Refresh(bool selected)
     {
@@ -367,7 +381,7 @@ public sealed partial class CardView : UserControl
     /// "Copied" shows under the card for a moment, and the card swings a little.
     public void ShowCopied(string text = "Copied")
     {
-        CopiedText.Text = text;
+        CopiedText.Text = Loc.T(text);
         FadeCopied(true);
         _copiedTimer.Stop();
         _copiedTimer.Start();

@@ -84,8 +84,8 @@ internal sealed partial record Note(string Title, string Body, bool Code, DateTi
         get
         {
             var time = Date.ToString("t");
-            if (Date.Date == DateTime.Today) return $"Today, {time}";
-            if (Date.Date == DateTime.Today.AddDays(-1)) return $"Yesterday, {time}";
+            if (Date.Date == DateTime.Today) return Loc.F("Today, %@", time);
+            if (Date.Date == DateTime.Today.AddDays(-1)) return Loc.F("Yesterday, %@", time);
             return $"{Date:d}, {time}";
         }
     }

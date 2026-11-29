@@ -36,6 +36,7 @@ public sealed partial class HeldWindow : Window
         Item = item;
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         Title = Path.GetFileName(item.Path);
+        ToolTipService.SetToolTip(HangBack, Loc.T("Hang back"));
         SystemBackdrop = new DesktopAcrylicBackdrop();
         ExtendsContentIntoTitleBar = true;
 
@@ -180,7 +181,7 @@ public sealed partial class HeldWindow : Window
         var menu = new MenuFlyout();
         void Add(string text, string glyph, Action action)
         {
-            var entry = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph } };
+            var entry = new MenuFlyoutItem { Text = Loc.T(text), Icon = new FontIcon { Glyph = glyph } };
             entry.Click += (_, _) => action();
             menu.Items.Add(entry);
         }

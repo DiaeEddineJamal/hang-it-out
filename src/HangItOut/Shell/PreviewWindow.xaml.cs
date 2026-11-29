@@ -72,7 +72,7 @@ public sealed partial class PreviewWindow : Window
         var item = _items[_index];
         Caption.Text = Path.GetFileName(item.Path);
         Title = Caption.Text;
-        Position.Text = _items.Count > 1 ? $"{_index + 1} of {_items.Count}" : "";
+        Position.Text = _items.Count > 1 ? Loc.F("%d of %d", _index + 1, _items.Count) : "";
         Picture.Visibility = Player.Visibility = NoteScroll.Visibility = Visibility.Collapsed;
         Player.Source = null;
         Picture.Source = null;

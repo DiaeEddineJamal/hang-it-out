@@ -27,6 +27,14 @@ internal sealed class SettingsData
     public bool PeekOnNew { get; set; } = true;
     public bool ShowOverFullScreen { get; set; }
     public bool ZoomOnHover { get; set; }
+    public bool Sounds { get; set; } = true;
+    public bool LoginOffered { get; set; }
+
+    // Shortcuts: Ctrl+Alt+T shows or hides the line, Ctrl+Alt+F searches it.
+    public int ToggleMods { get; set; } = 0x3;
+    public int ToggleKey { get; set; } = 'T';
+    public int SearchMods { get; set; } = 0x3;
+    public int SearchKey { get; set; } = 'F';
 
     /// What hangs, oldest first.
     public List<LineEntry> Line { get; set; } = [];

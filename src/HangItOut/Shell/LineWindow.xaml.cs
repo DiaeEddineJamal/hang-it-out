@@ -57,6 +57,7 @@ public sealed partial class LineWindow : Window
     internal LineWindow(Line line)
     {
         InitializeComponent();
+        HintText.Text = Loc.T("Take a screenshot and it will hang here");
         _line = line;
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
@@ -168,9 +169,15 @@ public sealed partial class LineWindow : Window
             Stage.Height = Layout.PanelHeight;
             DrawRope(width);
 
-            var live = _line.Live.ToList();
-            var pinned = _line.PinnedLead;
-            var keep = _line.KeepOnLine is not null;
+            // While searching, only what matches hangs, from the left as on
+            // any line: no knot, no pinned end, no scroll.
+            var searching = _line.IsSearching;
+            var live = _line.Shown;
+            var shownIds = live.Select(i => i.Id).ToHashSet();
+            foreach (var card in _cards.Values) card.SetFilteredOut(searching && !shownIds.Contains(card.Item.Id));
+            var pinned = searching ? 0 : _line.PinnedLead;
+            var keep = _line.KeepOnLine is not null && !searching;
+            if (searching) _line.Scroll = 0;
             _line.Scroll = Math.Clamp(_line.Scroll, 0, MaxScroll());
             for (var i = 0; i < live.Count; i++)
             {
@@ -191,8 +198,8 @@ public sealed partial class LineWindow : Window
             PlaceKnot(width, live, pinned, keep);
             UpdateKeys();
 
-            Hint.Visibility = live.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (live.Count == 0)
+            Hint.Visibility = _line.LiveCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (_line.LiveCount == 0)
             {
                 Hint.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Canvas.SetLeft(Hint, width / 2 - Hint.DesiredSize.Width / 2);
@@ -241,6 +248,13 @@ public sealed partial class LineWindow : Window
             _bounds.X + (int)Math.Round(left * _scale), _bounds.Y + (int)Math.Round(top * _scale),
             (int)Math.Round(card.Width * _scale), (int)Math.Round((card.Height - Layout.CardTop) * _scale));
         return true;
+    }
+
+    /// After a change of size, the strip takes its new height.
+    internal void Resize()
+    {
+        PlaceOn(_monitor);
+        if (!_revealed) _stage.Properties.InsertVector3("Translation", new Vector3(0, (float)Layout.HiddenOffset, 0));
     }
 
     /// The monitor the line hangs on.

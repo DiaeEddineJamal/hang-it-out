@@ -51,6 +51,39 @@ internal sealed class Line
     /// Selected with Shift-click: the menu, Ctrl+C, Delete and a drag act on all.
     public HashSet<Guid> Selected { get; } = [];
 
+    /// The words of everything on the line, for searching it.
+    public SearchIndex Index { get; } = new();
+
+    private string _query = "";
+
+    /// What is typed in the search field under the line.
+    public string Query
+    {
+        get => _query;
+        set
+        {
+            if (_query == value) return;
+            _query = value;
+            Changed?.Invoke();
+        }
+    }
+
+    public bool IsSearching => SearchIndex.Words(_query).Count > 0;
+
+    /// Lays the line out again, as when new words make a photo match.
+    public void Refresh() => Changed?.Invoke();
+
+    /// What hangs, narrowed by the search. What does not match leaves the
+    /// line only while the search lasts; nothing is taken down.
+    public List<Pegged> Shown
+    {
+        get
+        {
+            var words = SearchIndex.Words(_query);
+            return words.Count == 0 ? Live.ToList() : Live.Where(i => Index.Matches(i, words)).ToList();
+        }
+    }
+
     public event Action<Pegged>? Added;
     /// An item starts falling off; the view removes it once it has fallen.
     public event Action<Pegged>? Dropping;
@@ -79,6 +112,7 @@ internal sealed class Line
         // losing several photos to a single capture.
         if (LiveCount > MaxItems && OldestLoose() is { } oldest) LetGo(oldest);
         Save();
+        Sounds.Hang();
         Changed?.Invoke();
     }
 
@@ -371,6 +405,7 @@ internal sealed class Line
         if (back == 0) { Refused?.Invoke(); return false; }
         KeepPinnedFirst();
         Save();
+        Sounds.Hang();
         Changed?.Invoke();
         return true;
     }
@@ -378,6 +413,8 @@ internal sealed class Line
     private void Remember(Step step)
     {
         if (step.Photos.Count == 0) return;
+        // One sound for the whole step, however many went.
+        if (step.Photos.Any(p => !p.PinChange)) Sounds.LetGo();
         _steps.Add(step);
         if (_steps.Count > MaxSteps)
         {

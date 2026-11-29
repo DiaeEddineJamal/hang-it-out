@@ -23,7 +23,10 @@ public sealed partial class LineWindow
     private bool _dragging;
 
     /// Something reaches past the line, so it waits before tucking away.
-    private bool Busy => _menuOpen || _dragging;
+    private bool Busy => _menuOpen || _dragging || Searching;
+
+    /// The search field under the line is open: the line stays down.
+    internal bool Searching { get; set; }
 
     internal event Action<Pegged>? HoldRequested;
     internal event Action<Pegged>? HangBackRequested;
@@ -252,7 +255,7 @@ public sealed partial class LineWindow
         var menu = new MenuFlyout { ShouldConstrainToRootBounds = false, Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
         void Add(string text, string glyph, Action action, bool enabled = true)
         {
-            var entry = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph }, IsEnabled = enabled };
+            var entry = new MenuFlyoutItem { Text = Loc.T(text), Icon = new FontIcon { Glyph = glyph }, IsEnabled = enabled };
             entry.Click += (_, _) => action();
             menu.Items.Add(entry);
         }
@@ -260,7 +263,7 @@ public sealed partial class LineWindow
 
         if (group)
         {
-            menu.Items.Add(new MenuFlyoutItem { Text = $"{targets.Count} selected", IsEnabled = false });
+            menu.Items.Add(new MenuFlyoutItem { Text = Loc.F("%d selected", targets.Count), IsEnabled = false });
             Separate();
         }
         Add("Copy", "", () => _line.Copy(targets));

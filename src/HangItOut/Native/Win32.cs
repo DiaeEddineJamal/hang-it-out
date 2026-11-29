@@ -33,6 +33,25 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
     public static partial nint SendMessage(nint hWnd, uint msg, nint wParam, nint lParam);
 
+    [LibraryImport("user32.dll", EntryPoint = "MapVirtualKeyW")]
+    public static partial uint MapVirtualKey(uint code, uint mapType);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetKeyNameTextW")]
+    public static partial int GetKeyNameText(int lParam, char* buffer, int size);
+
+    public const uint WM_COPYDATA = 0x004A;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct COPYDATASTRUCT
+    {
+        public nint dwData;
+        public int cbData;
+        public nint lpData;
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "FindWindowW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint FindWindow(string? className, string? windowName);
+
     /// Starts moving a window as if its title bar were dragged.
     public static void DragWindow(nint hwnd)
     {
