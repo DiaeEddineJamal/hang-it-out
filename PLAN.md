@@ -189,6 +189,7 @@ src/HangItOut/
 
 ## Licence notes
 
-The original code is MIT: keep Alejandro Buján's copyright notice in our
-LICENSE. The name "Tendedero", its icon and its README art are not licensed;
+Hang It Out is MIT (LICENSE). The original code is MIT too: Alejandro
+Buján's copyright notice stays in THIRD-PARTY-NOTICES.md, shipped with the
+app. The name "Tendedero", its icon and its README art are not licensed;
 Hang It Out uses its own.
