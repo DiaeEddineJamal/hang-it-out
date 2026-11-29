@@ -7,9 +7,15 @@
 
     <!-- No background anywhere: only the rope and what hangs on it are drawn. -->
     <Canvas x:Name="Stage">
-        <Path x:Name="RopeShadow" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-        <Path x:Name="RopeCore" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-        <Path x:Name="RopeShine" StrokeThickness="0.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        <!-- The rope: its sag deepens and eases as the line lands and is touched. -->
+        <Canvas x:Name="Rope" IsHitTestVisible="False">
+            <!-- A natural cotton line: a soft shadow under it, the cord, the
+                 shading of its twist laid across it, and a sheen along the top. -->
+            <Path x:Name="RopeShadow" StrokeThickness="3.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            <Path x:Name="RopeCore" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            <Path x:Name="RopeTwist" StrokeThickness="2.4" StrokeDashArray="0.32 0.62" />
+            <Path x:Name="RopeShine" StrokeThickness="0.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        </Canvas>
 
         <Border x:Name="Hint" Visibility="Collapsed" CornerRadius="14" Padding="12,6"
                 Background="{ThemeResource HintFill}"
@@ -21,8 +27,8 @@
 
         <!-- Where the line is tied: what hangs left of it is pinned and stays. -->
         <Canvas x:Name="Knot" Width="8" Height="14" Visibility="Collapsed" IsHitTestVisible="False">
-            <Ellipse Width="7" Height="5.5" Fill="#808080" />
-            <Path Stroke="#8C8C8C" StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+            <Ellipse Width="7" Height="5.5" Fill="#CDB68C" Stroke="#668E764E" StrokeThickness="0.6" />
+            <Path Stroke="#C9B286" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                   Data="M 3.5,3 Q 3.8,7 1.5,11 M 4,3 Q 4.5,7 6.5,10" />
         </Canvas>
 

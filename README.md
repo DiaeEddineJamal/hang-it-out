@@ -7,6 +7,8 @@ Rest the pointer in the middle of the top edge and it glides down. Move away and
 
 <p align="center">For Windows 11. Built with C#, WinUI 3 and the Windows compositor.</p>
 
+<p align="center"><img src="art/banner.png" alt="A photo, a note and a link hanging from wooden clothespins on a cotton line against a blue sky"></p>
+
 ## A gesture for everything
 
 | | |
@@ -85,7 +87,8 @@ a Native AOT build: compiled to native code, ready in about 0.15 s and about
 `-p:PublishAot=false`, it is precompiled (ReadyToRun) and partially trimmed
 instead.
 
-The icon is drawn in code by `tools\make-icon.ps1`. See [PLAN.md](PLAN.md)
+The artwork is in `art\` (`icon-source.png`, `banner.png`, `banner-alt.png`);
+`tools\make-icon.ps1` turns the icon into the app's `.ico` and PNG. See [PLAN.md](PLAN.md)
 for how the app is put together and what was measured.
 
 ## Credits

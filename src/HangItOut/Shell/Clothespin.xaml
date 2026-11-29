@@ -6,36 +6,53 @@
     Width="9" Height="26" IsHitTestVisible="False">
 
     <UserControl.Resources>
-        <!-- Brushed aluminium for what comes and goes. -->
-        <LinearGradientBrush x:Key="Silver" StartPoint="0,0.5" EndPoint="1,0.5">
-            <GradientStop Color="#B3B3B3" Offset="0" />
-            <GradientStop Color="#EDEDED" Offset="0.35" />
-            <GradientStop Color="#D1D1D1" Offset="0.65" />
-            <GradientStop Color="#9E9E9E" Offset="1" />
+        <!-- Pale maple for what comes and goes: lit from the left, rounding away on the right. -->
+        <LinearGradientBrush x:Key="Maple" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Color="#D9AE74" Offset="0" />
+            <GradientStop Color="#F2D3A2" Offset="0.3" />
+            <GradientStop Color="#E7C08A" Offset="0.62" />
+            <GradientStop Color="#B98950" Offset="1" />
         </LinearGradientBrush>
-        <!-- Space grey for what you pinned. -->
-        <LinearGradientBrush x:Key="SpaceGrey" StartPoint="0,0.5" EndPoint="1,0.5">
-            <GradientStop Color="#4D4D4D" Offset="0" />
-            <GradientStop Color="#787878" Offset="0.35" />
-            <GradientStop Color="#616161" Offset="0.65" />
-            <GradientStop Color="#3D3D3D" Offset="1" />
+        <!-- Walnut for what you pinned. -->
+        <LinearGradientBrush x:Key="Walnut" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Color="#5E3D24" Offset="0" />
+            <GradientStop Color="#8A603D" Offset="0.3" />
+            <GradientStop Color="#714C2F" Offset="0.62" />
+            <GradientStop Color="#4A2F1B" Offset="1" />
         </LinearGradientBrush>
-        <LinearGradientBrush x:Key="SilverEdge" StartPoint="0.5,0" EndPoint="0.5,1">
-            <GradientStop Color="#E6FFFFFF" Offset="0" />
-            <GradientStop Color="#2E000000" Offset="1" />
+        <LinearGradientBrush x:Key="MapleEdge" StartPoint="0.5,0" EndPoint="0.5,1">
+            <GradientStop Color="#80FFF4E0" Offset="0" />
+            <GradientStop Color="#40704A1E" Offset="1" />
         </LinearGradientBrush>
-        <LinearGradientBrush x:Key="SpaceGreyEdge" StartPoint="0.5,0" EndPoint="0.5,1">
-            <GradientStop Color="#73FFFFFF" Offset="0" />
-            <GradientStop Color="#2E000000" Offset="1" />
+        <LinearGradientBrush x:Key="WalnutEdge" StartPoint="0.5,0" EndPoint="0.5,1">
+            <GradientStop Color="#40FFE6C8" Offset="0" />
+            <GradientStop Color="#60200F05" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="Steel" StartPoint="0.5,0" EndPoint="0.5,1">
+            <GradientStop Color="#F4F4F4" Offset="0" />
+            <GradientStop Color="#A9A9A9" Offset="0.55" />
+            <GradientStop Color="#7C7C7C" Offset="1" />
         </LinearGradientBrush>
     </UserControl.Resources>
 
     <Grid>
         <Canvas x:Name="ShadowHost" Width="9" Height="26" />
-        <Rectangle x:Name="Metal" Width="9" Height="26" RadiusX="3.5" RadiusY="3.5"
-                   Fill="{StaticResource Silver}" Stroke="{StaticResource SilverEdge}" StrokeThickness="0.6" />
-        <!-- The slot the line passes through. -->
-        <Rectangle x:Name="Slot" Width="5" Height="1.4" RadiusX="0.7" RadiusY="0.7"
-                   VerticalAlignment="Top" Margin="0,8.5,0,0" Fill="#52000000" />
+
+        <Grid>
+            <!-- The two jaws seen face on, a hairline where they meet. -->
+            <Rectangle x:Name="Wood" Width="9" Height="26" RadiusX="2.4" RadiusY="2.4"
+                       Fill="{StaticResource Maple}" Stroke="{StaticResource MapleEdge}" StrokeThickness="0.5" />
+            <!-- Grain: a few fine, slightly wandering lines along the wood. -->
+            <Path x:Name="Grain" Stroke="#22603A10" StrokeThickness="0.35" IsHitTestVisible="False"
+                  Data="M 2.6,1.5 C 2.4,7 3.0,14 2.7,24.5 M 5.4,1.2 C 5.7,8 5.2,16 5.6,24.8 M 7.0,2 C 6.8,9 7.2,17 6.9,24" />
+            <!-- The notch the line runs through. -->
+            <Rectangle x:Name="Slot" Width="6" Height="1.6" RadiusX="0.8" RadiusY="0.8"
+                       VerticalAlignment="Top" Margin="0,8.2,0,0" Fill="#66402A10" />
+            <!-- The steel spring wrapped around the middle. -->
+            <Rectangle Width="10.4" Height="3.2" RadiusX="1.2" RadiusY="1.2" VerticalAlignment="Top" Margin="0,12.4,0,0"
+                       Fill="{StaticResource Steel}" Stroke="#59000000" StrokeThickness="0.35" />
+            <Path Stroke="#73000000" StrokeThickness="0.3" VerticalAlignment="Top" Margin="0,12.4,0,0"
+                  Data="M 1.6,0.3 L 1.6,2.9 M 3.4,0.3 L 3.4,2.9 M 5.2,0.3 L 5.2,2.9 M 7.0,0.3 L 7.0,2.9 M 8.8,0.3 L 8.8,2.9" />
+        </Grid>
     </Grid>
 </UserControl>

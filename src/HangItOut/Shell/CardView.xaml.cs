@@ -23,11 +23,21 @@ public sealed partial class CardView : UserControl
     /// Pressing builds up to opening the editor this long.
     private static readonly TimeSpan HoldDuration = TimeSpan.FromSeconds(0.45);
 
+    /// Hovered, a photo comes forward this much.
+    private const float HoverScale = 1.06f;
+    /// The most it leans towards the pointer, in degrees, while hovered.
+    private const float MaxTilt = 7f;
+
     private readonly Visual _body;
+    private readonly Visual _card;
     private readonly Visual _corner;
     private readonly Visual _copied;
     private readonly Compositor _c;
     private readonly DropShadow _shadow;
+    private readonly SpriteVisual _sheen;
+    private readonly CompositionRadialGradientBrush _sheenBrush;
+    private readonly CompositionRoundedRectangleGeometry _sheenShape;
+    private long _lastTiltTicks;
     private readonly Func<bool> _lineIsDown;
     private readonly DispatcherQueueTimer _holdTimer;
     private readonly DispatcherQueueTimer _copiedTimer;
@@ -49,6 +59,10 @@ public sealed partial class CardView : UserControl
     /// Whether the pointer is really over this card, in screen terms.
     internal Func<CardView, bool> PointerStillOver { get; set; } = _ => false;
 
+    /// How fast the pointer is moving sideways, in pixels per second, so a
+    /// photo the hand sweeps off swings the way the hand went.
+    internal Func<float> PointerVelocityX { get; set; } = () => 0;
+
     /// Asked when a drag starts: everything that goes along with this card.
     internal Func<CardView, IReadOnlyList<Pegged>> DragItems { get; set; } = c => [c.Item];
 
@@ -62,8 +76,25 @@ public sealed partial class CardView : UserControl
         _body = ElementCompositionPreview.GetElementVisual(Body);
         _corner = ElementCompositionPreview.GetElementVisual(Corner);
         _copied = ElementCompositionPreview.GetElementVisual(CopiedBadge);
+        _card = ElementCompositionPreview.GetElementVisual(Card);
         _c = _body.Compositor;
         _shadow = Shadows.Attach(Frame, ShadowHost, blur: 20f, offsetY: 5f, opacity: 0.18f);
+
+        // The sheen: a soft white glow, clipped to the glass, invisible
+        // until the pointer rests on the card.
+        _sheenBrush = _c.CreateRadialGradientBrush();
+        _sheenBrush.MappingMode = CompositionMappingMode.Absolute;
+        _sheenBrush.ColorStops.Add(_c.CreateColorGradientStop(0f, Windows.UI.Color.FromArgb(0x42, 0xFF, 0xFF, 0xFF)));
+        _sheenBrush.ColorStops.Add(_c.CreateColorGradientStop(0.55f, Windows.UI.Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF)));
+        _sheenBrush.ColorStops.Add(_c.CreateColorGradientStop(1f, Windows.UI.Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF)));
+        _sheenShape = _c.CreateRoundedRectangleGeometry();
+        _sheenShape.CornerRadius = new Vector2((float)Layout.FrameRadius);
+        _sheen = _c.CreateSpriteVisual();
+        _sheen.Brush = _sheenBrush;
+        _sheen.Opacity = 0;
+        _sheen.IsVisible = false;
+        _sheen.Clip = _c.CreateGeometricClip(_sheenShape);
+        ElementCompositionPreview.SetElementChildVisual(SheenHost, _sheen);
 
         if (item.Note is { } note)
         {
@@ -107,6 +138,7 @@ public sealed partial class CardView : UserControl
         _copiedTimer.Tick += (_, _) => FadeCopied(false);
 
         PointerEntered += (_, _) => Hover(true);
+        PointerMoved += (_, e) => { if (_hovering) Follow(e.GetCurrentPoint(Frame).Position); };
         // A window appearing near the line can report the pointer gone, or
         // cancel it, when it has not moved off the card at all.
         void Leave(string why, object source)
@@ -193,9 +225,30 @@ public sealed partial class CardView : UserControl
         CopiedBadge.Margin = new Thickness(cw / 2 - CopiedBadge.DesiredSize.Width / 2, top + ch + 16 - CopiedBadge.DesiredSize.Height / 2, 0, 0);
         _copied.CenterPoint = new Vector3((float)CopiedBadge.DesiredSize.Width / 2, 0, 0);
 
+        SheenHost.Width = cw;
+        SheenHost.Height = ch;
+        SheenHost.Margin = new Thickness(0, top, 0, 0);
+        _sheen.Size = new Vector2((float)cw, (float)ch);
+        _sheenShape.Size = _sheen.Size;
+        _sheenBrush.EllipseRadius = new Vector2((float)cw * 0.8f, (float)ch * 0.8f);
+
         // It swings and grows from the top of its clip.
         _body.CenterPoint = new Vector3((float)(cw / 2), 0, 0);
+
+        // It leans towards the pointer around the middle of the glass, seen
+        // in perspective as if from about 70 cm away.
+        // Only while hovered: drawing in perspective costs every frame.
+        var middle = new Vector3((float)(cw / 2), (float)(top + ch / 2), 0);
+        _card.CenterPoint = middle;
+        var perspective = Matrix4x4.Identity;
+        perspective.M34 = -1f / 700f;
+        _perspective = Matrix4x4.CreateTranslation(-middle) * perspective * Matrix4x4.CreateTranslation(middle);
+        if (_hovering) _body.TransformMatrix = _perspective;
     }
+
+    private Matrix4x4 _perspective = Matrix4x4.Identity;
+    /// Counts hovers, so a hover that ended long ago does not flatten a new one.
+    private int _hoverTurn;
 
     private bool _filteredOut;
 
@@ -278,13 +331,41 @@ public sealed partial class CardView : UserControl
         Nudge(2.2f);
     }
 
-    /// A small push that swings it out and lets it settle.
-    public void Nudge(float degrees)
+    /// Where it comes to rest: its own slight lean, or straight while the
+    /// pointer is on it.
+    private float RestAngle => _hovering ? 0f : (float)Item.Tilt;
+
+    /// A small push that swings it out and lets it settle. A negative push
+    /// swings the bottom to the right first.
+    public void Nudge(float degrees, double delay = 0)
     {
-        if (!_lineIsDown() || Item.Falling) return;
-        _body.StartAnimation("RotationAngleInDegrees",
-            Motion.Swing(_c, 38f, 2.4f, (float)Item.Tilt, Motion.ImpulseFor(degrees)));
+        if (!_lineIsDown() || Item.Falling || Item.Flying || _filteredOut) return;
+        var swing = Motion.Swing(_c, 38f, 2.4f, RestAngle, Motion.ImpulseFor(degrees));
+        if (delay > 0) swing.DelayTime = TimeSpan.FromSeconds(delay);
+        _body.StartAnimation("RotationAngleInDegrees", swing);
     }
+
+    /// The hand went past: it swings the way the hand was moving, harder
+    /// the faster it went. <paramref name="velocityX"/> is in pixels per second.
+    public void Brush(float velocityX, float strength = 1f)
+    {
+        if (_hovering) return;
+        var degrees = Math.Clamp(MathF.Abs(velocityX) / 420f, 0.5f, 4.2f) * strength;
+        // Moving right drags the bottom right: an anticlockwise swing.
+        Nudge(velocityX >= 0 ? -degrees : degrees);
+    }
+
+    /// Made room for a neighbour the pointer rests on: slides a little aside
+    /// with a soft spring, and back.
+    public void Lean(float dx)
+    {
+        if (Item.Falling) return;
+        _body.StartAnimation("Translation.X", Motion.Spring(_c, 0.42f, 0.72f, dx));
+    }
+
+    /// The line has come down and stopped: the photo carries on a little
+    /// and swings back, a moment after the rope catches it.
+    public void Settle(float degrees, double delay) => Nudge(degrees, delay);
 
     /// A gust reaches each photo a moment apart, and each sways its own way.
     public async void Breeze()
@@ -292,6 +373,8 @@ public sealed partial class CardView : UserControl
         try
         {
             await Task.Delay(s_random.Next(0, 350));
+            // A photo under the pointer is held steady by it.
+            if (_hovering) return;
             Nudge(1.6f + (float)s_random.NextDouble() * 1.8f);
         }
         catch (Exception e)
@@ -318,19 +401,57 @@ public sealed partial class CardView : UserControl
 
     // MARK: The hand
 
+    /// The pointer rests on the photo: it comes forward and straightens up
+    /// to face you, its shadow falls further away, and light plays across
+    /// the glass. Left, it swings back to its own lean, carried along by
+    /// the hand if the hand moved on quickly.
     private void Hover(bool on)
     {
         if (Item.Falling || _hovering == on) return;
         _hovering = on;
         HoverChanged?.Invoke(this, on);
-        if (!_pressed) Grow(on ? 1.035f : 1f, spring: true);
+        if (!_pressed) Grow(on ? HoverScale : 1f, spring: true);
 
+        var turn = ++_hoverTurn;
+        if (on)
+        {
+            _body.TransformMatrix = _perspective;
+            _sheen.IsVisible = true;
+            _body.StartAnimation("RotationAngleInDegrees", Motion.Spring(_c, 0.45f, 0.7f, 0f));
+        }
+        else
+        {
+            var v = PointerVelocityX();
+            var push = MathF.Abs(v) < 60 ? 0.6f * (s_random.Next(2) == 0 ? -1 : 1)
+                                         : -MathF.Sign(v) * Math.Clamp(MathF.Abs(v) / 420f, 0.8f, 4.2f);
+            if (_lineIsDown())
+                _body.StartAnimation("RotationAngleInDegrees",
+                    Motion.Swing(_c, 38f, 2.4f, (float)Item.Tilt, Motion.ImpulseFor(push)));
+            else
+                _body.RotationAngleInDegrees = (float)Item.Tilt;
+            // Faces you again, the light goes.
+            var flat = _c.CreateQuaternionKeyFrameAnimation();
+            flat.InsertKeyFrame(1f, Quaternion.Identity, _c.CreateCubicBezierEasingFunction(new Vector2(0.34f, 1.4f), new Vector2(0.64f, 1f)));
+            flat.Duration = TimeSpan.FromSeconds(0.5);
+            var batch = _c.CreateScopedBatch(CompositionBatchTypes.Animation);
+            _card.StartAnimation("Orientation", flat);
+            _sheen.StartAnimation("Opacity", Motion.Ease(_c, 0f, 0.4, Motion.EaseOut(_c)));
+            batch.End();
+            // Flat again and the light gone: back to drawing it plainly.
+            batch.Completed += (_, _) =>
+            {
+                if (turn != _hoverTurn) return;
+                _body.TransformMatrix = Matrix4x4.Identity;
+                _sheen.IsVisible = false;
+            };
+        }
+        if (on) _sheen.StartAnimation("Opacity", Motion.Ease(_c, 1f, 0.3, Motion.EaseOut(_c)));
         var ease = Motion.EaseOut(_c);
-        _shadow.StartAnimation("Opacity", Motion.Ease(_c, on ? 0.26f : 0.18f, 0.18, ease));
-        _shadow.StartAnimation("BlurRadius", Motion.Ease(_c, on ? 28f : 20f, 0.18, ease));
+        _shadow.StartAnimation("Opacity", Motion.Ease(_c, on ? 0.3f : 0.18f, 0.3, ease));
+        _shadow.StartAnimation("BlurRadius", Motion.Ease(_c, on ? 34f : 20f, 0.3, ease));
         var offset = _c.CreateVector3KeyFrameAnimation();
-        offset.InsertKeyFrame(1f, new Vector3(0, on ? 8f : 5f, 0), ease);
-        offset.Duration = TimeSpan.FromSeconds(0.18);
+        offset.InsertKeyFrame(1f, new Vector3(0, on ? 14f : 5f, 0), ease);
+        offset.Duration = TimeSpan.FromSeconds(0.3);
         _shadow.StartAnimation("Offset", offset);
 
         // The corner button appears on hover, growing in from small.
@@ -338,6 +459,35 @@ public sealed partial class CardView : UserControl
         _corner.StartAnimation("Opacity", Motion.Ease(_c, show ? 1f : 0f, 0.18, ease));
         _corner.StartAnimation("Scale", Motion.Spring(_c, 0.3f, 0.7f, show ? Vector3.One : new Vector3(0.6f, 0.6f, 1)));
         Corner.IsHitTestVisible = show;
+    }
+
+    /// Leans towards the pointer: the part of the glass under it comes a
+    /// little closer, and the light sits where the pointer is.
+    private void Follow(Point p)
+    {
+        if (Item.Falling || Frame.Width <= 0) return;
+        float w = (float)Frame.Width, h = (float)Frame.Height;
+        _sheenBrush.EllipseCenter = new Vector2((float)p.X, (float)p.Y);
+
+        // At most one new lean a frame: pointers report far more often.
+        var now = Environment.TickCount64;
+        if (now - _lastTiltTicks < 14) return;
+        _lastTiltTicks = now;
+
+        var nx = Math.Clamp((float)p.X / w * 2 - 1, -1, 1);
+        var ny = Math.Clamp((float)p.Y / h * 2 - 1, -1, 1);
+        var reach = MathF.Min(1, MathF.Sqrt(nx * nx + ny * ny));
+        var target = Quaternion.Identity;
+        if (reach > 0.02f)
+        {
+            // The axis lies across the direction of the pointer from the middle.
+            var axis = Vector3.Normalize(new Vector3(-ny, nx, 0));
+            target = Quaternion.CreateFromAxisAngle(axis, MaxTilt * reach * MathF.PI / 180f);
+        }
+        var lean = _c.CreateQuaternionKeyFrameAnimation();
+        lean.InsertKeyFrame(1f, target, Motion.EaseOut(_c));
+        lean.Duration = TimeSpan.FromSeconds(0.2);
+        _card.StartAnimation("Orientation", lean);
     }
 
     private void OnPressed(object sender, PointerRoutedEventArgs e)
@@ -365,7 +515,7 @@ public sealed partial class CardView : UserControl
         }
         else
         {
-            Grow(_hovering ? 1.035f : 1f, spring: true);
+            Grow(_hovering ? HoverScale : 1f, spring: true);
         }
     }
 
@@ -376,7 +526,7 @@ public sealed partial class CardView : UserControl
     }
 
     private void Grow(float scale, bool spring) =>
-        _body.StartAnimation("Scale", Motion.Spring(_c, 0.3f, 0.6f, new Vector3(scale, scale, 1)));
+        _body.StartAnimation("Scale", Motion.Spring(_c, 0.34f, 0.62f, new Vector3(scale, scale, 1)));
 
     /// "Copied" shows under the card for a moment, and the card swings a little.
     public void ShowCopied(string text = "Copied")

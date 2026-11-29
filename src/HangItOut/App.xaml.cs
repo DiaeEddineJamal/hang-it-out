@@ -112,6 +112,8 @@ public partial class App : Application
         }
 #endif
         if (!argv.Contains("--no-welcome")) _ = WelcomeAsync();
+        // Waiting, empty and out of sight, to come down the moment it is wanted.
+        _window.Prepare();
         if (!_window.IsRevealed) _window.RestSoon();
     }
 

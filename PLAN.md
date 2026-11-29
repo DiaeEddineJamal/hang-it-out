@@ -17,6 +17,30 @@ A read-only copy of the original lives in `reference/tendedero` (git-ignored).
 | Settings | JSON in %LOCALAPPDATA%\HangItOut (source-generated, AOT-safe) |
 | Strings | English in code, 14 JSON translation tables embedded in the app |
 
+## Coming down and the hand (after Milestone 5)
+
+- The line's window stays in place while put away, with an empty region:
+  nothing drawn, every click passes through, and coming down is only an
+  animation. A full-screen app hides it entirely (Windows' appbar
+  full-screen notification, no polling).
+- The edge rest is timed on the mouse hook's own thread (a thread-pool timer
+  was late by up to a second).
+- All springs are exact damped-spring keyframes (`Motion.Spring`/`Physical`):
+  the system's natural-motion springs stopped short of their target, which
+  left the line 24 px too high and the window region cut the rope's ends off.
+- Lowered like a real line: it dips past its place and comes back, the rope's
+  sag deepens as it takes the weight (one "Sag" value drives the rope's curve
+  and how far each photo rides with it, linked only for 1.7 s), and the photos
+  swing out and back from the middle to both ends.
+- Hover: the photo comes forward (×1.06), straightens, leans towards the
+  pointer in perspective, and light follows the pointer across the glass;
+  its neighbours lean aside. Perspective and sheen exist only while hovered.
+- The hand: sweeping past photos swings them the way it went; crossing the
+  rope quickly plucks it.
+- Measured (Native AOT): card visible ~140 ms after Ctrl+Alt+T, ~390 ms after
+  reaching the edge (250 ms of it the rest); ~4–6% of one core for the few
+  seconds the photos settle, 0 when still; 27 MB working set with the line down.
+
 ## Measured (Native AOT, the default published build)
 
 Same machine, same 6-item line, both builds measured back to back:
@@ -108,7 +132,7 @@ src/HangItOut/
 
 ### Milestone 1 — the line
 - [x] Transparent topmost strip on each monitor, hidden above the top edge
-- [x] Rope, clothespins, glass frames, light and dark
+- [x] Cotton rope, wooden clothespins (maple; walnut when pinned), glass frames, light and dark
 - [x] Rest pointer at top-centre → line glides down on that monitor; leave → tucks away
 - [x] Items drop on with a spring and swing (stiffness 46, damping 2.6)
 - [x] Breeze: random gust every 7–16 s, each card nudged 1.6–3.4° after 0–0.35 s
@@ -155,7 +179,7 @@ src/HangItOut/
 - [x] Sounds: a tink on hang and a pop on letting go, synthesised in code
 
 ### Milestone 5 — ship
-- [x] Own icon, drawn in code (tools/make-icon.ps1): tray, exe, every window
+- [x] Own icon (art/icon-source.png, built into .ico and PNG by tools/make-icon.ps1): tray, exe, every window; banner in art/
 - [x] Published build: self-contained, ReadyToRun, partially trimmed; includes the app's XAML resources (EnableMsixTooling)
 - [x] Rests when tucked: hands unused memory back to Windows (4–9 MB in RAM), no slower to come down
 - [x] Native AOT build, the default publish: tested end to end (text recognition, hand-off, folder watching, clipboard notes, search, Fluent and translated menus, first-run dialog)

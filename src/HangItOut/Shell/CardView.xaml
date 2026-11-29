@@ -35,6 +35,9 @@
                 <FontIcon Glyph="&#xF5B0;" FontSize="11" Margin="2,0,0,0"
                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
             </Grid>
+
+            <!-- Light across the glass, following the pointer while it rests on the card. -->
+            <Canvas x:Name="SheenHost" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
         </Grid>
 
         <!-- Selected with Shift-click: an accent ring and a check. -->

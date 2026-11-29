@@ -103,7 +103,7 @@ public sealed partial class LineWindow : Window
         _hideTimer = queue.CreateTimer();
         _hideTimer.IsRepeating = false;
         _hideTimer.Interval = TimeSpan.FromSeconds(0.3);
-        _hideTimer.Tick += (_, _) => { if (!_revealed) AppWindow.Hide(); };
+        _hideTimer.Tick += (_, _) => { if (!_revealed) Vanish(); };
         _restTimer = queue.CreateTimer();
         _restTimer.IsRepeating = false;
         _restTimer.Interval = TimeSpan.FromSeconds(4);
@@ -135,8 +135,39 @@ public sealed partial class LineWindow : Window
         Watcher = new MouseWatcher(queue);
         Watcher.EdgeRested += monitor => { if (_line.LiveCount > 0) Reveal(monitor); };
         Watcher.PointerMoved += OnPointerMoved;
+        SetUpMotion();
+        FullScreen.Watch(OnFullScreen);
 
         PlaceOn(Win32.MonitorUnderCursor());
+    }
+
+    // MARK: Out of sight
+
+    /// Put away, the window stays where it is with nothing in it: no pixel
+    /// drawn and every click passing through. Coming down is then only an
+    /// animation, with no window to bring back and redraw first.
+    private void Vanish()
+    {
+        Win32.SetWindowRgn(_hwnd, Win32.CreateRectRgn(0, 0, 0, 0), true);
+        _wholeStrip = false;
+    }
+
+    /// Ready to come down at once, put away and empty.
+    internal void Prepare()
+    {
+        if (_revealed || AppWindow.IsVisible || FullScreen.IsActive(_monitor)) return;
+        Vanish();
+        AppWindow.Show(false);
+        Win32.SetWindowPos(_hwnd, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 /* NOSIZE | NOMOVE | NOACTIVATE */);
+    }
+
+    /// A full-screen app, a game above all, has the screen to itself: not
+    /// even an empty window of ours is left over it.
+    private void OnFullScreen(bool opened)
+    {
+        if (_revealed) return;
+        if (opened) AppWindow.Hide();
+        else Prepare();
     }
 
     // MARK: Placement
@@ -330,15 +361,15 @@ public sealed partial class LineWindow : Window
         var s = _scale;
         int Px(double dip) => (int)Math.Round(dip * s);
 
-        // The rope: its curve, 3 px either side, shadow included.
+        // The rope: its curve, a few pixels either side, shadow included.
         const int Steps = 48;
         var points = new Win32.POINT[(Steps + 1) * 2];
         for (var i = 0; i <= Steps; i++)
         {
             var x = _width * i / Steps;
             var y = Layout.RopeY(x, _width);
-            points[i] = new Win32.POINT { X = Px(x), Y = Px(y - 3) };
-            points[points.Length - 1 - i] = new Win32.POINT { X = Px(x), Y = Px(y + 4) };
+            points[i] = new Win32.POINT { X = Px(x), Y = Px(y - 4) };
+            points[points.Length - 1 - i] = new Win32.POINT { X = Px(x), Y = Px(y + 6) };
         }
         var region = Win32.CreatePolygonRgn(points, points.Length, 1);
 
@@ -389,12 +420,14 @@ public sealed partial class LineWindow : Window
             return geometry;
         }
 
-        RopeShadow.Data = Curve(1.2);
+        RopeShadow.Data = Curve(1.4);
         RopeCore.Data = Curve(0);
-        RopeShine.Data = Curve(-0.35);
-        RopeShadow.Stroke ??= Faded(Windows.UI.Color.FromArgb(0x24, 0, 0, 0));
-        RopeCore.Stroke ??= Faded(Windows.UI.Color.FromArgb(0xFF, 0x8C, 0x8C, 0x8C));
-        RopeShine.Stroke ??= Faded(Windows.UI.Color.FromArgb(0x73, 0xFF, 0xFF, 0xFF));
+        RopeTwist.Data = Curve(0);
+        RopeShine.Data = Curve(-0.6);
+        RopeShadow.Stroke ??= Faded(Windows.UI.Color.FromArgb(0x38, 0, 0, 0));
+        RopeCore.Stroke ??= Faded(Windows.UI.Color.FromArgb(0xFF, 0xDD, 0xC9, 0xA3));
+        RopeTwist.Stroke ??= Faded(Windows.UI.Color.FromArgb(0x8C, 0x8E, 0x76, 0x4E));
+        RopeShine.Stroke ??= Faded(Windows.UI.Color.FromArgb(0x8C, 0xFF, 0xF8, 0xEA));
     }
 
     private static LinearGradientBrush Faded(Windows.UI.Color color)
@@ -402,8 +435,8 @@ public sealed partial class LineWindow : Window
         var clear = Windows.UI.Color.FromArgb(0, color.R, color.G, color.B);
         var brush = new LinearGradientBrush { StartPoint = new Point(0, 0.5), EndPoint = new Point(1, 0.5) };
         brush.GradientStops.Add(new GradientStop { Color = clear, Offset = 0 });
-        brush.GradientStops.Add(new GradientStop { Color = color, Offset = 0.08 });
-        brush.GradientStops.Add(new GradientStop { Color = color, Offset = 0.92 });
+        brush.GradientStops.Add(new GradientStop { Color = color, Offset = 0.015 });
+        brush.GradientStops.Add(new GradientStop { Color = color, Offset = 0.985 });
         brush.GradientStops.Add(new GradientStop { Color = clear, Offset = 1 });
         return brush;
     }
@@ -441,6 +474,7 @@ public sealed partial class LineWindow : Window
     private void OnAdded(Pegged item)
     {
         var card = new CardView(item, () => _revealed);
+        ElementCompositionPreview.SetIsTranslationEnabled(card, true);
         Wire(card);
         _cards[item.Id] = card;
         Cards.Children.Add(card);
@@ -509,13 +543,14 @@ public sealed partial class LineWindow : Window
 #endif
             _revealed = true;
             if (monitor != _monitor || !AppWindow.IsVisible) PlaceOn(monitor);
-            HoldWholeStrip(0.7);
-            AppWindow.Show(false);
+            // The landing and its swing, all of it drawn.
+            HoldWholeStrip(1.8);
+            if (!AppWindow.IsVisible) AppWindow.Show(false);
             // Other always-on-top windows may have come along since; the line
             // goes back in front of them each time it comes down.
             Win32.SetWindowPos(_hwnd, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 /* NOSIZE | NOMOVE | NOACTIVATE */);
-            // Slides out from under the top edge, the way an auto-hiding taskbar does.
-            _stage.StartAnimation("Translation.Y", Motion.Spring(_c, 0.42f, 0.82f, 0f));
+            // Lowered out from under the top edge.
+            Lower();
             Watcher.Revealed = true;
             ScheduleGust();
             // It always comes down showing the newest, and anything edited
@@ -535,6 +570,8 @@ public sealed partial class LineWindow : Window
         _line.Selected.Clear();
         _inside = false;
         _hovered = null;
+        _havePointer = false;
+        UpdateNeighbours();
         HideZoom();
         UpdateKeys();
         _openedOnPurpose = false;
@@ -546,7 +583,7 @@ public sealed partial class LineWindow : Window
         _regionTimer.Stop();
         Win32.SetWindowRgn(_hwnd, 0, true);
         _wholeStrip = true;
-        _stage.StartAnimation("Translation.Y", Motion.Ease(_c, (float)Layout.HiddenOffset, 0.22, Motion.EaseIn(_c)));
+        Raise();
         _hideTimer.Start();
         _restTimer.Start();
     }
@@ -641,6 +678,7 @@ public sealed partial class LineWindow : Window
     {
         _keys.Dispose();
         Watcher.Dispose();
+        FullScreen.StopWatching();
         Close();
     }
 }

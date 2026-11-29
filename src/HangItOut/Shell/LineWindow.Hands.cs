@@ -21,6 +21,7 @@ public sealed partial class LineWindow
     private bool _inside;
     private bool _menuOpen;
     private bool _dragging;
+    private bool _neighboursPending;
 
     /// Something reaches past the line, so it waits before tucking away.
     private bool Busy => _menuOpen || _dragging || Searching;
@@ -48,6 +49,7 @@ public sealed partial class LineWindow
         card.MenuRequested += ShowMenu;
         card.HoverChanged += OnHover;
         card.DragItems = c => _line.Targets(c.Item);
+        card.PointerVelocityX = () => _havePointer && Environment.TickCount64 - _lastPointerTicks < 120 ? _pointerVx : 0;
         card.PointerStillOver = c =>
         {
             if (!_revealed || c.Item.Falling) return false;
@@ -89,6 +91,7 @@ public sealed partial class LineWindow
         if (!_cards.Remove(old.Id, out var card)) return;
         Cards.Children.Remove(card);
         var replacement = new CardView(fresh, () => _revealed);
+        Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetIsTranslationEnabled(replacement, true);
         Wire(replacement);
         _cards[fresh.Id] = replacement;
         Cards.Children.Add(replacement);
@@ -132,6 +135,13 @@ public sealed partial class LineWindow
         if (on) _hovered = card;
         else if (_hovered == card) _hovered = null;
         UpdateKeys();
+        // Moving from one photo to the next leaves one and enters the other:
+        // the neighbours move once, for where the pointer ended up.
+        if (!_neighboursPending)
+        {
+            _neighboursPending = true;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => { _neighboursPending = false; UpdateNeighbours(); });
+        }
         // Zoom on hover: after a short rest, so sweeping along the line does
         // not set it off; moving to the next card follows at once.
         _zoomTimer.Stop();

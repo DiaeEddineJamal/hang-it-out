@@ -18,7 +18,8 @@ internal sealed unsafe class MouseWatcher : IDisposable
 
     private readonly DispatcherQueue _ui;
     private readonly Thread _thread;
-    private readonly Timer _dwell;
+    // The edge timer, on the hook thread; 0 when not running.
+    private nuint _dwell;
     private uint _threadId;
 
     private volatile bool _revealed;
@@ -38,6 +39,12 @@ internal sealed unsafe class MouseWatcher : IDisposable
     /// The pointer entered or left the line's zone or a photo. UI thread.
     public event Action<bool, bool>? PointerMoved;
 
+    /// The pointer moved within the line's zone while it is down, in screen
+    /// pixels. UI thread; only the latest position when moves come quickly.
+    public event Action<Win32.POINT>? PointerAt;
+    private long _latest;
+    private int _pending;
+
     public bool RevealFromEdge { get; set; } = true;
 
     public bool Revealed
@@ -54,7 +61,6 @@ internal sealed unsafe class MouseWatcher : IDisposable
     {
         _ui = ui;
         s_current = this;
-        _dwell = new Timer(_ => DwellElapsed(), null, Timeout.Infinite, Timeout.Infinite);
         _thread = new Thread(Run) { IsBackground = true, Name = "Hang It Out mouse" };
         _thread.Start();
     }
@@ -79,6 +85,12 @@ internal sealed unsafe class MouseWatcher : IDisposable
             Win32.GetModuleHandle(null), 0);
         while (Win32.GetMessage(out var msg, 0, 0, 0) > 0)
         {
+            if (msg.message == Win32.WM_TIMER && msg.hwnd == 0 && (nuint)msg.wParam == _dwell)
+            {
+                Disarm();
+                DwellElapsed();
+                continue;
+            }
             Win32.TranslateMessage(msg);
             Win32.DispatchMessage(msg);
         }
@@ -118,6 +130,22 @@ internal sealed unsafe class MouseWatcher : IDisposable
                 _lastOver = over;
                 _ui.TryEnqueue(() => PointerMoved?.Invoke(inside, over));
             }
+            // Where the pointer is, for the photos to feel it brush past.
+            // Moves are merged: the UI thread hears about the latest one only,
+            // at most once per turn of its loop.
+            if (inside && PointerAt is not null)
+            {
+                Volatile.Write(ref _latest, ((long)p.X << 32) | (uint)p.Y);
+                if (Interlocked.Exchange(ref _pending, 1) == 0)
+                {
+                    _ui.TryEnqueue(() =>
+                    {
+                        Volatile.Write(ref _pending, 0);
+                        var packed = Volatile.Read(ref _latest);
+                        PointerAt?.Invoke(new Win32.POINT { X = (int)(packed >> 32), Y = (int)packed });
+                    });
+                }
+            }
             return;
         }
 
@@ -127,13 +155,24 @@ internal sealed unsafe class MouseWatcher : IDisposable
         {
             _inBand = true;
             _bandMonitor = monitor;
-            _dwell.Change(RevealDelayMs, Timeout.Infinite);
+            Disarm();
+            _dwell = Win32.SetTimer(0, 0, RevealDelayMs, 0);
         }
         else if (!inBand && _inBand)
         {
             _inBand = false;
-            _dwell.Change(Timeout.Infinite, Timeout.Infinite);
+            Disarm();
         }
+    }
+
+    /// The rest at the edge is timed on this thread's own message loop: a
+    /// thread-pool timer can be late by most of a second when the pool is
+    /// busy, and the line would come down sluggishly.
+    private void Disarm()
+    {
+        if (_dwell == 0) return;
+        Win32.KillTimer(0, _dwell);
+        _dwell = 0;
     }
 
     /// The middle third of a monitor's top edge brings the line down, so
@@ -157,7 +196,6 @@ internal sealed unsafe class MouseWatcher : IDisposable
 
     public void Dispose()
     {
-        _dwell.Dispose();
         if (_threadId != 0) Win32.PostThreadMessage(_threadId, Win32.WM_QUIT, 0, 0);
         if (s_current == this) s_current = null;
     }

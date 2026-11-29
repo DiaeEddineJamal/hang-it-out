@@ -317,6 +317,15 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll", EntryPoint = "GetMessageW")]
     public static partial int GetMessage(out MSG lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
 
+    public const uint WM_TIMER = 0x0113;
+
+    [LibraryImport("user32.dll")]
+    public static partial nuint SetTimer(nint hWnd, nuint nIDEvent, uint uElapse, nint lpTimerFunc);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool KillTimer(nint hWnd, nuint uIDEvent);
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool TranslateMessage(in MSG lpMsg);
@@ -389,6 +398,23 @@ internal static unsafe partial class Win32
     [LibraryImport("shell32.dll", EntryPoint = "Shell_NotifyIconW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool Shell_NotifyIcon(uint dwMessage, in NOTIFYICONDATAW lpData);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct APPBARDATA
+    {
+        public uint cbSize;
+        public nint hWnd;
+        public uint uCallbackMessage;
+        public uint uEdge;
+        public RECT rc;
+        public nint lParam;
+    }
+
+    public const uint ABM_NEW = 0, ABM_REMOVE = 1;
+    public const uint ABN_FULLSCREENAPP = 2;
+
+    [LibraryImport("shell32.dll")]
+    public static partial nuint SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
 
     [LibraryImport("shell32.dll")]
     public static partial int SHGetKnownFolderPath(in Guid rfid, uint dwFlags, nint hToken, out nint ppszPath);
