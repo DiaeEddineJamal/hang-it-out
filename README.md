@@ -73,14 +73,17 @@ dotnet build src\HangItOut\HangItOut.csproj -c Release
 .\src\HangItOut\bin\x64\Release\net10.0-windows10.0.26100.0\win-x64\HangItOut.exe
 ```
 
-To make a self-contained build to run anywhere (precompiled, trimmed):
+To make a self-contained build to run anywhere:
 
 ```powershell
 dotnet publish src\HangItOut\HangItOut.csproj -c Release -r win-x64 -o publish
 ```
 
-For the smallest build, add `-p:PublishAot=true` (Native AOT; needs the
-Visual Studio Build Tools with the C++ workload).
+With the Visual Studio Build Tools and their C++ workload installed, this is
+a Native AOT build: compiled to native code, ready in about 0.15 s and about
+3 MB in memory while the line is put away. Without them, or with
+`-p:PublishAot=false`, it is precompiled (ReadyToRun) and partially trimmed
+instead.
 
 The icon is drawn in code by `tools\make-icon.ps1`. See [PLAN.md](PLAN.md)
 for how the app is put together and what was measured.

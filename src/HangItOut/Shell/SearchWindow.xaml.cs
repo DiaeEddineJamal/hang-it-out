@@ -29,6 +29,8 @@ public sealed partial class SearchWindow : Window
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         SystemBackdrop = new DesktopAcrylicBackdrop();
         ExtendsContentIntoTitleBar = true;
+        // No caption buttons over the field: the window has no title bar.
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.SetBorderAndTitleBar(true, false);

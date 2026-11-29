@@ -39,6 +39,8 @@ public sealed partial class HeldWindow : Window
         ToolTipService.SetToolTip(HangBack, Loc.T("Hang back"));
         SystemBackdrop = new DesktopAcrylicBackdrop();
         ExtendsContentIntoTitleBar = true;
+        // No caption buttons over the content: the window has no title bar.
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
         AppIcon.Apply(AppWindow);
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)

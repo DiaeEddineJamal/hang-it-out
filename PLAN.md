@@ -10,14 +10,30 @@ A read-only copy of the original lives in `reference/tendedero` (git-ignored).
 
 | Piece | Choice |
 |---|---|
-| Language / runtime | C# 14, .NET 10 (LTS); published self-contained, ReadyToRun, partially trimmed; Native AOT opt-in |
+| Language / runtime | C# 14, .NET 10 (LTS); published self-contained as Native AOT (ReadyToRun + partial trim where the C++ tools are missing) |
 | UI | WinUI 3 (Windows App SDK 2.x), Fluent, Mica / Acrylic |
 | Animation | `Microsoft.UI.Composition` visual layer: springs and keyframes run on the compositor thread |
 | Packaging | Unpackaged (per-user registry for the Explorer item and sign-in); MSIX later for the Windows 11 first-level menu |
 | Settings | JSON in %LOCALAPPDATA%\HangItOut (source-generated, AOT-safe) |
 | Strings | English in code, 14 JSON translation tables embedded in the app |
 
-## Measured (Milestone 5, published build)
+## Measured (Native AOT, the default published build)
+
+Same machine, same 6-item line, both builds measured back to back:
+
+| | Native AOT | ReadyToRun |
+|---|---|---|
+| Ready after launch (message window up) | 140 ms | 404 ms |
+| Tucked away, idle | 0 ms CPU per 10 s; 1–3 MB working set, 94 MB private | 0 ms; 7 MB, 100 MB private |
+| Line down, 20 s with the breeze | 0.5% of one core; 37 MB working set | 11.8% (JIT on first use); 53 MB |
+| Card visible after Ctrl+Alt+T | by 450 ms | by 700 ms |
+| On disk | ~128 MB, 51 DLLs (no symbols) | ~156 MB, 107 DLLs |
+
+Visual Studio 18's `vcvarsall.bat` calls `vswhere.exe` from the PATH; the
+project adds the Installer folder to the build's PATH so the AOT link works
+from any terminal.
+
+## Measured (Milestone 5, ReadyToRun build)
 
 | | |
 |---|---|
@@ -27,8 +43,6 @@ A read-only copy of the original lives in `reference/tendedero` (git-ignored).
 | First frame after coming down | 6–24 ms, rested or not |
 | On disk | ~156 MB (self-contained: .NET runtime and Windows App SDK included) |
 
-Native AOT is configured (`-p:PublishAot=true`) but not yet built: it needs the
-Visual Studio C++ build tools, whose installer asks for administrator rights.
 
 ## Measured (Milestone 1, Release build, JIT)
 
@@ -144,7 +158,8 @@ src/HangItOut/
 - [x] Own icon, drawn in code (tools/make-icon.ps1): tray, exe, every window
 - [x] Published build: self-contained, ReadyToRun, partially trimmed; includes the app's XAML resources (EnableMsixTooling)
 - [x] Rests when tucked: hands unused memory back to Windows (4–9 MB in RAM), no slower to come down
-- [ ] Native AOT build — needs the VS C++ build tools (admin install)
+- [x] Native AOT build, the default publish: tested end to end (text recognition, hand-off, folder watching, clipboard notes, search, Fluent and translated menus, first-run dialog)
+- [x] Search and held windows: no caption buttons drawn over the content (title bar height collapsed)
 - [ ] MSIX package and signing — needs a signing certificate; would put "Hang on Hang It Out" in Windows 11's first-level menu
 - [x] THIRD-PARTY-NOTICES.md with the original MIT notice; README; licence for Hang It Out itself left to the owner
 
