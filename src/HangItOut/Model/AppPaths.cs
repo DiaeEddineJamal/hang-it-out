@@ -21,6 +21,12 @@ internal static class AppPaths
     /// Copied text and links: next to the captures, never mixed with them.
     public static string Notes { get; } = Path.Combine(Data, "Notes");
 
+    /// Discarded files wait here while their step can still be undone, then
+    /// go to the Recycle Bin.
+    public static string TakenDown { get; } = Path.Combine(Data, "Taken down");
+
+    public static string Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+
     /// Where Windows saves screenshots: Win+PrtScn and Snipping Tool.
     public static string Screenshots =>
         Override("HANGITOUT_SCREENSHOTS") ?? Win32.KnownFolder(FolderIdScreenshots)
@@ -38,6 +44,16 @@ internal static class AppPaths
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
         return string.Equals(dir?.TrimEnd('\\'), Path.GetFullPath(folder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// A free name for <paramref name="fileName"/> in a folder: "name (2).png" if taken.
+    public static string Free(string folder, string fileName)
+    {
+        var name = Path.GetFileNameWithoutExtension(fileName);
+        var ext = Path.GetExtension(fileName);
+        var path = Path.Combine(folder, fileName);
+        for (var n = 2; File.Exists(path); n++) path = Path.Combine(folder, $"{name} ({n}){ext}");
+        return path;
     }
 
     /// "Screenshot 2026-11-29 at 18.04.12.png", numbered if taken.

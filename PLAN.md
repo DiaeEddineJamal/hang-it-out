@@ -104,17 +104,17 @@ src/HangItOut/
 - [x] Swings are exact damped-spring keyframes that end once invisible (compositor rests between gusts)
 
 ### Milestone 3 — gestures
-- [ ] Click copies (notes copy styled text); "Copied" badge
-- [ ] Double click opens (links open in browser)
-- [ ] Press and hold: Markup (photos), trim (recordings), edit (notes)
-- [ ] Space: preview. Del: let go. Corner ✕
-- [ ] Drag to an app = copy; drag to a folder = move off the line; drag to Recycle Bin = let go
-- [ ] Shift-click multi-select; Ctrl+C, Del, drag act on all; Esc clears
-- [ ] Ctrl+Z undo (let go, pin, save to Desktop, whole selections)
-- [ ] Context menu: Copy, Copy Path(s), Open, Preview, Markup, Show in Explorer, Share…, Save to Desktop, Pin/Unpin, Hold/Hang back, Take down, Take down everything left/right, Move to Recycle Bin
-- [ ] Pin: left of the knot on a grey clip, never pushed off
-- [ ] Hold: floating window, selectable text for notes, Actual Size, Hang everything back
-- [ ] Zoom on hover
+- [x] Click copies (notes copy styled text); "Copied" badge
+- [x] Double click opens (links open in browser) — not run in tests (launches apps)
+- [x] Press and hold: mark up in Paint (photos), trim window (recordings), edit (notes) — trim render untested
+- [x] Space: preview (arrows move along the line). Del: let go. Corner ✕ / hide / unpin
+- [x] Drag to an app = copy; drag to a folder = moves there and leaves the line; drag to Recycle Bin = let go
+- [x] Shift-click multi-select; Ctrl+C, Del, drag act on all; Esc clears
+- [x] Ctrl+Z undo (let go, pin, save to Desktop, whole selections); discarded files wait in "Taken down" until the step expires, then go to the Recycle Bin
+- [x] Context menu (Fluent): Copy, Copy path(s), Open, Open link, Preview, Hold, Mark up, Trim, Show in File Explorer, Share…, Pin/Unpin, Save to Desktop, Discard / Take down / Move to Recycle Bin, Take down everything left/right — Share sheet and Save to Desktop not run in tests
+- [x] Pin: left of the knot on a space-grey clip, never pushed off
+- [x] Hold: floating Acrylic window, selectable text for notes, Actual size, Hang back (flies home), Hang everything back
+- [x] Zoom on hover (grows in below the card, follows the pointer)
 
 ### Milestone 4 — search, shell, settings
 - [ ] OCR every screenshot as it hangs; search notes and links too

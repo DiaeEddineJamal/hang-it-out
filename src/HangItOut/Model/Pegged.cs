@@ -22,11 +22,21 @@ internal sealed class Pegged
     public int PixelHeight { get; set; }
     public BitmapImage? Thumb { get; set; }
 
+    /// When the file was last written, to notice an edit made elsewhere.
+    public DateTime Modified { get; init; } = DateTime.MinValue;
+
     /// Copied text and links: what the card shows.
     public Note? Note { get; set; }
 
     /// Pinned: stays on the line, left of the knot, never pushed off.
     public bool Pinned { get; set; }
+
+    /// Hung by hand from Explorer, rather than pinned from what came and
+    /// went. Always pinned; it only ever comes down, never unpins.
+    public bool ByHand { get; set; }
+
+    /// Taken off the line to hold in front of you; its clip waits.
+    public bool Held { get; set; }
 
     /// On its way off the line; it no longer counts.
     public bool Falling { get; set; }

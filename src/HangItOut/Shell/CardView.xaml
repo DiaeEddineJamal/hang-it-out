@@ -7,32 +7,64 @@
 
     <!-- Body swings, drops in and falls; the control itself only moves along the line. -->
     <Grid x:Name="Body" Background="Transparent">
-        <Canvas x:Name="ShadowHost" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <!-- Everything the photo is: dims and greys out while held. -->
+        <Grid x:Name="Card" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Canvas x:Name="ShadowHost" HorizontalAlignment="Left" VerticalAlignment="Top" />
 
-        <!-- The glass frame. -->
-        <Rectangle x:Name="Frame" HorizontalAlignment="Left" VerticalAlignment="Top"
-                   RadiusX="16" RadiusY="16"
-                   Fill="{ThemeResource CardFrameFill}"
-                   Stroke="{StaticResource GlassEdge}" StrokeThickness="0.75" />
-        <Rectangle x:Name="FrameOutline" HorizontalAlignment="Left" VerticalAlignment="Top"
-                   RadiusX="16.5" RadiusY="16.5"
-                   Stroke="{ThemeResource CardFrameOutline}" StrokeThickness="0.5" />
+            <!-- The glass frame. -->
+            <Rectangle x:Name="Frame" HorizontalAlignment="Left" VerticalAlignment="Top"
+                       RadiusX="16" RadiusY="16"
+                       Fill="{ThemeResource CardFrameFill}"
+                       Stroke="{StaticResource GlassEdge}" StrokeThickness="0.75" />
+            <Rectangle x:Name="FrameOutline" HorizontalAlignment="Left" VerticalAlignment="Top"
+                       RadiusX="16.5" RadiusY="16.5"
+                       Stroke="{ThemeResource CardFrameOutline}" StrokeThickness="0.5" />
 
-        <!-- The photo, its corners concentric with the frame's. -->
-        <Border x:Name="Photo" HorizontalAlignment="Left" VerticalAlignment="Top"
-                CornerRadius="12" BorderBrush="#2EFFFFFF" BorderThickness="0.5">
-            <Border.Background>
-                <ImageBrush x:Name="PhotoBrush" Stretch="UniformToFill" />
-            </Border.Background>
-        </Border>
+            <!-- The photo, its corners concentric with the frame's. -->
+            <Border x:Name="Photo" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    CornerRadius="12" BorderBrush="#2EFFFFFF" BorderThickness="0.5">
+                <Border.Background>
+                    <ImageBrush x:Name="PhotoBrush" Stretch="UniformToFill" />
+                </Border.Background>
+            </Border>
 
-        <!-- A recording says so with a play button over its first frame. -->
-        <Grid x:Name="PlayBadge" Visibility="Collapsed" Width="28" Height="28"
+            <!-- A recording says so with a play button over its first frame. -->
+            <Grid x:Name="PlayBadge" Visibility="Collapsed" Width="28" Height="28"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
+                <Ellipse Fill="{ThemeResource CardFrameFill}" Stroke="{StaticResource GlassEdge}" StrokeThickness="0.75" />
+                <FontIcon Glyph="&#xF5B0;" FontSize="11" Margin="2,0,0,0"
+                          Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Grid>
+        </Grid>
+
+        <!-- Selected with Shift-click: an accent ring and a check. -->
+        <Rectangle x:Name="SelectionRing" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   RadiusX="16" RadiusY="16" StrokeThickness="3" IsHitTestVisible="False"
+                   Stroke="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Grid x:Name="SelectionCheck" Visibility="Collapsed" Width="18" Height="18"
               HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
+            <Ellipse Fill="{ThemeResource AccentFillColorDefaultBrush}" Stroke="White" StrokeThickness="1.2" />
+            <FontIcon Glyph="&#xE73E;" FontSize="9" FontWeight="Bold" Foreground="White" />
+        </Grid>
+
+        <!-- The corner button, shown on hover: discard, hide or unpin. -->
+        <Grid x:Name="Corner" Width="20" Height="20" Opacity="0"
+              HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
             <Ellipse Fill="{ThemeResource CardFrameFill}" Stroke="{StaticResource GlassEdge}" StrokeThickness="0.75" />
-            <FontIcon Glyph="&#xF5B0;" FontSize="11" Margin="2,0,0,0"
+            <FontIcon x:Name="CornerGlyph" Glyph="&#xE711;" FontSize="8" FontWeight="Bold"
                       Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
         </Grid>
+
+        <!-- "Copied", under the card for a moment. -->
+        <Border x:Name="CopiedBadge" Opacity="0" IsHitTestVisible="False" CornerRadius="12" Padding="10,4,10,5"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
+                Background="{ThemeResource CardFrameFill}" BorderBrush="{StaticResource GlassEdge}" BorderThickness="0.75">
+            <StackPanel Orientation="Horizontal" Spacing="5">
+                <FontIcon Glyph="&#xE73E;" FontSize="10" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <TextBlock x:Name="CopiedText" Text="Copied" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            </StackPanel>
+        </Border>
 
         <local:Clothespin x:Name="Pin" HorizontalAlignment="Center" VerticalAlignment="Top" />
     </Grid>

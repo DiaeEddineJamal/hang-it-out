@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="HangItOut.Shell.HeldWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Held">
+
+    <Grid x:Name="Root" Background="Transparent">
+        <!-- Holds the keyboard focus once clicked, so Escape and Ctrl+C reach it. -->
+        <Button x:Name="FocusSink" Width="1" Height="1" MinWidth="0" MinHeight="0" Padding="0" Opacity="0"
+                IsTabStop="True" UseSystemFocusVisuals="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <!-- The photo, in a thin frame of glass. -->
+        <Border x:Name="PictureFrame" Margin="6" CornerRadius="6">
+            <Image x:Name="Picture" Stretch="Uniform" />
+        </Border>
+
+        <!-- Copied text, as real text you can select. -->
+        <ScrollViewer x:Name="NoteScroll" Visibility="Collapsed" Padding="20,16,20,16">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="NoteTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <RichTextBlock x:Name="NoteBody" FontSize="14" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                <TextBlock x:Name="NoteDate" FontSize="12" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Its only control: hang it back. Everything else is in its menu. -->
+        <Button x:Name="HangBack" Width="28" Height="28" Padding="0" Margin="10" CornerRadius="14" Opacity="0"
+                HorizontalAlignment="Left" VerticalAlignment="Top" ToolTipService.ToolTip="Hang back">
+            <FontIcon Glyph="&#xE711;" FontSize="10" />
+        </Button>
+    </Grid>
+</Window>

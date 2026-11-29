@@ -26,6 +26,7 @@ internal sealed class SettingsData
     public bool RevealFromEdge { get; set; } = true;
     public bool PeekOnNew { get; set; } = true;
     public bool ShowOverFullScreen { get; set; }
+    public bool ZoomOnHover { get; set; }
 
     /// What hangs, oldest first.
     public List<LineEntry> Line { get; set; } = [];
@@ -35,6 +36,7 @@ internal sealed class LineEntry
 {
     public string Path { get; set; } = "";
     public bool Pinned { get; set; }
+    public bool ByHand { get; set; }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]

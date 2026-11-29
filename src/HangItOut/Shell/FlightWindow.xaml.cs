@@ -45,17 +45,33 @@ public sealed partial class FlightWindow : Window
         Win32.SetWindowPos(_hwnd, 0, 0, 0, 0, 0, Win32.SWP_FRAMECHANGED_ONLY);
         TransparentBackdrop.PrepareWindow(_hwnd);
 
-        // Clicks go straight through, everywhere. It only shows for the
-        // length of a flight, so the cost of a layered window is brief.
-        var ex = Win32.GetWindowLongPtr(_hwnd, Win32.GWL_EXSTYLE);
-        ex |= Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE | Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT;
-        Win32.SetWindowLongPtr(_hwnd, Win32.GWL_EXSTYLE, ex);
-        Win32.SetLayeredWindowAttributes(_hwnd, 0, 255, Win32.LWA_ALPHA);
+        PassClicksThrough();
 
         var host = ElementCompositionPreview.GetElementVisual(Stage);
         _c = host.Compositor;
         _root = _c.CreateContainerVisual();
         ElementCompositionPreview.SetElementChildVisual(Stage, _root);
+    }
+
+    /// Clicks go straight through, everywhere. It only shows for a flight
+    /// or a zoom, so the cost of a layered window is brief. Applied again
+    /// each time it shows: showing a window can reset its styles.
+    private void PassClicksThrough()
+    {
+        var ex = Win32.GetWindowLongPtr(_hwnd, Win32.GWL_EXSTYLE);
+        var wanted = ex | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE | Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT;
+        if (wanted != ex) Win32.SetWindowLongPtr(_hwnd, Win32.GWL_EXSTYLE, wanted);
+        Win32.SetLayeredWindowAttributes(_hwnd, 0, 255, Win32.LWA_ALPHA);
+    }
+
+    private void ShowOnTop()
+    {
+        AppWindow.Show(false);
+        PassClicksThrough();
+        Win32.SetWindowPos(_hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+#if DEBUG
+        Log.Write($"Overlay shown, exstyle {Win32.GetWindowLongPtr(_hwnd, Win32.GWL_EXSTYLE):X}");
+#endif
     }
 
     /// Flies a picture from <paramref name="from"/> to the card frame at
@@ -65,7 +81,12 @@ public sealed partial class FlightWindow : Window
         var info = Win32.MonitorInfo(monitor);
         var m = info.rcMonitor;
         var scale = Win32.ScaleOf(monitor);
-        if (_flying == 0) AppWindow.MoveAndResize(new RectInt32(m.Left, m.Top, m.Width, m.Height));
+        if (_flying == 0)
+        {
+            // A zoom showing moves with the window: it is hidden for the flight.
+            if (_zoomShown) HideZoom();
+            AppWindow.MoveAndResize(new RectInt32(m.Left, m.Top, m.Width, m.Height));
+        }
 
         // Everything below is in DIPs relative to the monitor.
         Vector2 Dip(int x, int y) => new((float)((x - m.Left) / scale), (float)((y - m.Top) / scale));
@@ -104,8 +125,7 @@ public sealed partial class FlightWindow : Window
                         float inset, float tilt, Action landed)
     {
         _flying++;
-        AppWindow.Show(false);
-        Win32.SetWindowPos(_hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+        ShowOnTop();
 
         var ease = _c.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(0.2f, 1f));
         var duration = TimeSpan.FromSeconds(Duration);
@@ -217,7 +237,140 @@ public sealed partial class FlightWindow : Window
             _root.Children.Remove(arc);
             arc.Dispose();
             surface.Dispose();
-            if (--_flying == 0) AppWindow.Hide();
+            if (--_flying == 0 && !_zoomShown) AppWindow.Hide();
+        };
+    }
+
+    // MARK: Zoom on hover
+
+    private ContainerVisual? _zoom;
+    private int _originY;
+    private LoadedImageSurface? _zoomSurface;
+    private string? _zoomPath;
+    private bool _zoomShown;
+
+    /// A closer look without clicking: a larger copy of the photo just below
+    /// its card, growing in from it. Never takes a click.
+    public void ShowZoom(string path, RectInt32 card, int pixelWidth, int pixelHeight, nint monitor, int lineBottom)
+    {
+        var m = Win32.MonitorInfo(monitor).rcMonitor;
+        var scale = Win32.ScaleOf(monitor);
+        // The zoom's window starts below the line, so nothing ever covers the
+        // cards under the pointer. During a flight it already spans the screen.
+        if (!_zoomShown && _flying == 0)
+        {
+            _originY = lineBottom;
+            AppWindow.MoveAndResize(new RectInt32(m.Left, lineBottom, m.Width, m.Bottom - lineBottom));
+        }
+        var origin = _flying > 0 ? m.Top : _originY;
+
+        // At most 560 × 420, keeping its shape, below the card clear of "Copied".
+        const float MaxW = 560, MaxH = 420, Gap = 34;
+        var fit = Math.Min(MaxW / pixelWidth, MaxH / pixelHeight);
+        var photo = new System.Numerics.Vector2(pixelWidth * fit, pixelHeight * fit);
+        var inset = (float)Layout.FrameInset;
+        var size = photo + new System.Numerics.Vector2(inset * 2);
+        var cardCenter = (float)((card.X + card.Width / 2.0 - m.Left) / scale);
+        var top = Math.Max((float)((card.Y + card.Height - origin) / scale) + Gap, 14);
+        var left = Math.Clamp(cardCenter - size.X / 2, 8, (float)(m.Width / scale) - size.X - 8);
+
+        if (_zoomPath != path)
+        {
+            _zoomSurface?.Dispose();
+            try
+            {
+                var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                _zoomSurface = LoadedImageSurface.StartLoadFromStream(file.AsRandomAccessStream(),
+                    new Windows.Foundation.Size(photo.X * scale, photo.Y * scale));
+                _zoomSurface.LoadCompleted += (_, _) => file.Dispose();
+                _zoomPath = path;
+            }
+            catch (IOException)
+            {
+                return;
+            }
+        }
+
+        if (_zoom is not null) _root.Children.Remove(_zoom);
+        var zoom = _c.CreateContainerVisual();
+        zoom.Size = size;
+        zoom.Offset = new System.Numerics.Vector3(left, top, 0);
+        zoom.CenterPoint = new System.Numerics.Vector3(cardCenter - left, 0, 0);
+
+        var frameGeometry = _c.CreateRoundedRectangleGeometry();
+        frameGeometry.Size = size;
+        frameGeometry.CornerRadius = new System.Numerics.Vector2((float)Layout.FrameRadius);
+        var frameShape = _c.CreateSpriteShape(frameGeometry);
+        frameShape.FillBrush = _c.CreateColorBrush(FrameColor());
+        frameShape.StrokeBrush = _c.CreateColorBrush(Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF));
+        frameShape.StrokeThickness = 0.75f;
+        var frame = _c.CreateShapeVisual();
+        frame.Size = size;
+        frame.Shapes.Add(frameShape);
+
+        var shadow = _c.CreateDropShadow();
+        shadow.BlurRadius = 36;
+        shadow.Offset = new System.Numerics.Vector3(0, 10, 0);
+        shadow.Opacity = 0.28f;
+        shadow.Color = Colors.Black;
+        var shadowHost = _c.CreateSpriteVisual();
+        shadowHost.Size = size;
+        shadowHost.Shadow = shadow;
+
+        var picture = _c.CreateSpriteVisual();
+        picture.Size = photo;
+        picture.Offset = new System.Numerics.Vector3(inset, inset, 0);
+        var brush = _c.CreateSurfaceBrush(_zoomSurface);
+        brush.Stretch = CompositionStretch.UniformToFill;
+        picture.Brush = brush;
+        var clip = _c.CreateRoundedRectangleGeometry();
+        clip.Size = photo;
+        clip.CornerRadius = new System.Numerics.Vector2((float)(Layout.FrameRadius - inset));
+        picture.Clip = _c.CreateGeometricClip(clip);
+
+        zoom.Children.InsertAtTop(shadowHost);
+        zoom.Children.InsertAtTop(frame);
+        zoom.Children.InsertAtTop(picture);
+        _root.Children.InsertAtTop(zoom);
+        _zoom = zoom;
+
+        // Grows in from the card above it the first time; moving along the
+        // line, it follows from one card to the next at once.
+        if (!_zoomShown)
+        {
+            var ease = _c.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0, 0), new System.Numerics.Vector2(0.58f, 1));
+            zoom.Opacity = 0;
+            zoom.Scale = new System.Numerics.Vector3(0.9f, 0.9f, 1);
+            var fade = _c.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(1, 1, ease);
+            fade.Duration = TimeSpan.FromSeconds(0.18);
+            zoom.StartAnimation("Opacity", fade);
+            var grow = _c.CreateVector3KeyFrameAnimation();
+            grow.InsertKeyFrame(1, System.Numerics.Vector3.One, ease);
+            grow.Duration = TimeSpan.FromSeconds(0.22);
+            zoom.StartAnimation("Scale", grow);
+        }
+        _zoomShown = true;
+        ShowOnTop();
+    }
+
+    public void HideZoom()
+    {
+        if (!_zoomShown || _zoom is null) return;
+        _zoomShown = false;
+        var zoom = _zoom;
+        _zoom = null;
+        var fade = _c.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(1, 0);
+        fade.Duration = TimeSpan.FromSeconds(0.14);
+        var batch = _c.CreateScopedBatch(CompositionBatchTypes.Animation);
+        zoom.StartAnimation("Opacity", fade);
+        batch.End();
+        batch.Completed += (_, _) =>
+        {
+            _root.Children.Remove(zoom);
+            zoom.Dispose();
+            if (!_zoomShown && _flying == 0) AppWindow.Hide();
         };
     }
 

@@ -6,8 +6,7 @@ namespace HangItOut;
 internal static class Log
 {
     private static readonly Lock s_lock = new();
-    private static readonly string s_path = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HangItOut", "debug.log");
+    private static readonly string s_path = Path.Combine(Model.AppPaths.Data, "debug.log");
 
     [Conditional("DEBUG")]
     public static void Write(string message)

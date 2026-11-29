@@ -19,6 +19,13 @@
                        Text="Take a screenshot and it will hang here" />
         </Border>
 
+        <!-- Where the line is tied: what hangs left of it is pinned and stays. -->
+        <Canvas x:Name="Knot" Width="8" Height="14" Visibility="Collapsed" IsHitTestVisible="False">
+            <Ellipse Width="7" Height="5.5" Fill="#808080" />
+            <Path Stroke="#8C8C8C" StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                  Data="M 3.5,3 Q 3.8,7 1.5,11 M 4,3 Q 4.5,7 6.5,10" />
+        </Canvas>
+
         <Canvas x:Name="Cards" />
     </Canvas>
 </Window>

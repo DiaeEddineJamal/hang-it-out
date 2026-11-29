@@ -111,6 +111,14 @@ public sealed partial class LineWindow : Window
         _line.Added += OnAdded;
         _line.Dropping += OnDropping;
         _line.Changed += Relayout;
+        _line.Replaced += OnReplaced;
+        _line.Copied += items => { foreach (var i in items) if (_cards.TryGetValue(i.Id, out var c)) c.ShowCopied(); };
+        _line.Refused += () => Win32.MessageBeep(0);
+        _keys = new Input.LineKeys();
+        _keys.Pressed += OnKey;
+        _zoomTimer = queue.CreateTimer();
+        _zoomTimer.IsRepeating = false;
+        _zoomTimer.Tick += (_, _) => ShowZoom();
 
         // A monitor with a different scale can resize the window under us.
         AppWindow.Changed += (_, e) =>
@@ -178,6 +186,11 @@ public sealed partial class LineWindow : Window
                 card.IsHitTestVisible = fade > 0.5;
             }
 
+            // Each card shows its pin, selection and hold as they are now.
+            foreach (var card in _cards.Values) card.Refresh(_line.Selected.Contains(card.Item.Id));
+            PlaceKnot(width, live, pinned, keep);
+            UpdateKeys();
+
             Hint.Visibility = live.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (live.Count == 0)
             {
@@ -189,6 +202,14 @@ public sealed partial class LineWindow : Window
             PushZone();
             // Photos glide to their new places.
             HoldWholeStrip(0.6);
+#if DEBUG
+            // Where each card is going, for the automated tests.
+            foreach (var card in _cards.Values)
+            {
+                if (!card.Item.Falling && TryGetCardRect(card.Item.Id, out var r))
+                    Log.Write($"Card {Path.GetFileName(card.Item.Path)} at {r.X},{r.Y},{r.Width},{r.Height}");
+            }
+#endif
         }
         finally
         {
@@ -220,6 +241,18 @@ public sealed partial class LineWindow : Window
             _bounds.X + (int)Math.Round(left * _scale), _bounds.Y + (int)Math.Round(top * _scale),
             (int)Math.Round(card.Width * _scale), (int)Math.Round((card.Height - Layout.CardTop) * _scale));
         return true;
+    }
+
+    /// The monitor the line hangs on.
+    internal nint Monitor => _monitor;
+
+    /// The bottom edge of the line's strip, in screen pixels.
+    internal int Bottom => _bounds.Y + _bounds.Height;
+
+    /// The card waits hidden while its photo flies home.
+    public void HideCard(Guid id)
+    {
+        if (_cards.TryGetValue(id, out var card)) card.HideForFlight();
     }
 
     public void Land(Guid id)
@@ -375,6 +408,7 @@ public sealed partial class LineWindow : Window
     private void OnAdded(Pegged item)
     {
         var card = new CardView(item, () => _revealed);
+        Wire(card);
         _cards[item.Id] = card;
         Cards.Children.Add(card);
         Relayout();
@@ -440,6 +474,10 @@ public sealed partial class LineWindow : Window
             _stage.StartAnimation("Translation.Y", Motion.Spring(_c, 0.42f, 0.82f, 0f));
             Watcher.Revealed = true;
             ScheduleGust();
+            // It always comes down showing the newest, and anything edited
+            // elsewhere since shows its new version.
+            _line.Scroll = 0;
+            _ = _line.RefreshChangedAsync();
         }
         ScheduleAway();
     }
@@ -449,6 +487,12 @@ public sealed partial class LineWindow : Window
         if (!_revealed) return;
         Log.Write("Tuck");
         _revealed = false;
+        // Tucked away by any means, a selection, the keys and a zoom end with it.
+        _line.Selected.Clear();
+        _inside = false;
+        _hovered = null;
+        HideZoom();
+        UpdateKeys();
         _openedOnPurpose = false;
         _peekUntil = default;
         Watcher.Revealed = false;
@@ -471,6 +515,8 @@ public sealed partial class LineWindow : Window
     private void OnPointerMoved(bool inside, bool overPhoto)
     {
         if (!_revealed) return;
+        _inside = inside;
+        UpdateKeys();
         if (inside)
         {
             _openedOnPurpose = false;
@@ -478,6 +524,7 @@ public sealed partial class LineWindow : Window
         }
         else
         {
+            HideZoom();
             ScheduleAway();
         }
     }
@@ -495,6 +542,12 @@ public sealed partial class LineWindow : Window
         if (!_revealed || _openedOnPurpose) return;
         // Leaving the zone schedules this again.
         if (Watcher.PointerInZone()) return;
+        // A menu or a drag reaches past the line, so the line waits for it.
+        if (Busy)
+        {
+            ScheduleAway();
+            return;
+        }
         if (DateTime.UtcNow < _peekUntil)
         {
             ScheduleAway();
@@ -541,6 +594,7 @@ public sealed partial class LineWindow : Window
 
     public void Shutdown()
     {
+        _keys.Dispose();
         Watcher.Dispose();
         Close();
     }

@@ -41,13 +41,46 @@ public partial class App : Application
         _tray = new TrayIcon { Menu = BuildMenu };
         _tray.ToggleRequested += _window.Toggle;
 
+        // Anything left waiting for an undo by a crash goes to the Recycle Bin.
+        Line.EmptyTakenDown();
+
         // What hung last time comes back, quietly.
-        var restored = new List<(Pegged, bool)>();
+        var restored = new List<(Pegged, LineEntry)>();
         foreach (var entry in Settings.Current.Line)
         {
-            if (await Thumbnails.LoadAsync(entry.Path) is { } item) restored.Add((item, entry.Pinned));
+            if (await Thumbnails.LoadAsync(entry.Path) is { } item) restored.Add((item, entry));
         }
         _line.Restore(restored);
+
+        _window.HoldRequested += Hold;
+        _window.HangBackRequested += item => { if (_held.TryGetValue(item.Id, out var w)) HangBack(w); };
+        _window.PreviewRequested += item =>
+        {
+            if (_preview is null)
+            {
+                _preview = new PreviewWindow();
+                _preview.Closed += (_, _) => _preview = null;
+            }
+            _preview.Show(_line.Live.ToList(), item);
+        };
+        _window.TrimRequested += item =>
+        {
+            var trim = new TrimWindow(item);
+            trim.Trimmed += async (old, path) =>
+            {
+                if (await Thumbnails.LoadAsync(path) is not { } fresh) return;
+                _line.Replace(old, fresh);
+                if (AppPaths.IsOurs(old.Path)) RecycleBin.Send(old.Path);
+            };
+            trim.Activate();
+        };
+        _window.ZoomRequested += (item, card) =>
+        {
+            _flight ??= new FlightWindow();
+            _flight.ShowZoom(item.Path, new RectInt32(card.X, card.Y, card.Width, card.Height),
+                item.PixelWidth, item.PixelHeight, _window.Monitor, _window.Bottom);
+        };
+        _window.ZoomEnded += () => _flight?.HideZoom();
 
         _captures = new Captures(ui);
         _captures.Ready += (path, fresh) => _ = HangAsync(path, fresh);
@@ -126,6 +159,48 @@ public partial class App : Application
         return new RectInt32(x, y, w, h);
     }
 
+    // MARK: Holding
+
+    private readonly Dictionary<Guid, HeldWindow> _held = [];
+    private PreviewWindow? _preview;
+
+    /// Takes a photo off the line to hold in front of you. The line goes
+    /// up, out of the way of what you are looking at.
+    private void Hold(Pegged item)
+    {
+        if (_held.TryGetValue(item.Id, out var open))
+        {
+            open.Activate();
+            return;
+        }
+        _line.SetHeld(item, true);
+        var window = new HeldWindow(item);
+        window.HangBackRequested += HangBack;
+        window.HangEverythingBackRequested += () => { foreach (var w in _held.Values.ToList()) HangBack(w); };
+        _held[item.Id] = window;
+        _window.Tuck();
+        window.AppWindow.Show(false);
+    }
+
+    /// Back onto its clip: the line comes down and the photo flies home
+    /// from where it was held.
+    private void HangBack(HeldWindow window)
+    {
+        var item = window.Item;
+        var from = window.ScreenRect;
+        _held.Remove(item.Id);
+        window.Close();
+        var monitor = Win32.MonitorFromPoint(new Win32.POINT { X = from.X + from.Width / 2, Y = from.Y + from.Height / 2 }, Win32.MONITOR_DEFAULTTONEAREST);
+        _window.Reveal(monitor, peekFor: 2.5, onPurpose: false);
+        _line.SetHeld(item, false);
+        if (item.Kind == PeggedKind.Photo && _window.IsRevealed && _window.TryGetCardRect(item.Id, out var to))
+        {
+            _window.HideCard(item.Id);
+            _flight ??= new FlightWindow();
+            _flight.Fly(item.Path, from, to, item.Tilt, _window.Monitor, () => _window.Land(item.Id));
+        }
+    }
+
     private bool JustCaptured(int width, int height)
     {
         _recent.RemoveAll(r => DateTime.UtcNow - r.At > TimeSpan.FromSeconds(6));
@@ -145,6 +220,8 @@ public partial class App : Application
         return
         [
             new MenuEntry(_window.IsRevealed ? "Hide line\tCtrl+Alt+T" : "Show line\tCtrl+Alt+T", _window.Toggle),
+            new MenuEntry("Take everything down", _line.TakeEverythingDown, Enabled: _line.Live.Any(i => !i.Pinned && !i.Held)),
+            new MenuEntry("Put back", () => _ = _line.PutBack(), Enabled: _line.CanPutBack),
             null,
             new MenuEntry("Screenshots", Children:
             [
@@ -165,6 +242,7 @@ public partial class App : Application
                 .. Line.KeepChoices.Select(n => (MenuEntry?)new MenuEntry($"{n} photos", () => _line.KeepOnLine = n, keep == n)),
             ]),
             new MenuEntry("Also watch folders", Children: folders),
+            new MenuEntry("Zoom on hover", () => Toggle(() => s.ZoomOnHover = !s.ZoomOnHover), s.ZoomOnHover),
             new MenuEntry("Bring the line down", Children:
             [
                 new MenuEntry("When the pointer rests at the top", () => Toggle(() =>
@@ -220,6 +298,10 @@ public partial class App : Application
 
     private void Quit()
     {
+        // What waited for an undo goes to the Recycle Bin, still recoverable.
+        Line.EmptyTakenDown();
+        foreach (var w in _held.Values.ToList()) w.Close();
+        _preview?.Close();
         _captures.Dispose();
         _clipboard.Dispose();
         _tray.Dispose();

@@ -25,11 +25,19 @@ internal static class Thumbnails
     public static async Task<Pegged?> LoadAsync(string path)
     {
         if (!File.Exists(path)) return null;
-        if (IsText(path)) return LoadNote(path);
-        if (IsRecording(path)) return await LoadRecordingAsync(path);
-        if (IsImage(path)) return await LoadImageAsync(path);
-        return null;
+        var modified = File.GetLastWriteTimeUtc(path);
+        Pegged? item = null;
+        if (IsText(path)) item = LoadNote(path);
+        else if (IsRecording(path)) item = await LoadRecordingAsync(path);
+        else if (IsImage(path)) item = await LoadImageAsync(path);
+        return item is null ? null : Stamp(item, modified);
     }
+
+    private static Pegged Stamp(Pegged item, DateTime modified) => new()
+    {
+        Path = item.Path, Kind = item.Kind, Modified = modified, Note = item.Note,
+        PixelWidth = item.PixelWidth, PixelHeight = item.PixelHeight, Thumb = item.Thumb,
+    };
 
     private static Pegged? LoadNote(string path)
     {
