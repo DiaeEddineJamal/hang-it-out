@@ -8,6 +8,10 @@
     <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
     <RootNamespace>HangItOut</RootNamespace>
     <AssemblyName>HangItOut</AssemblyName>
+    <Version>1.0.0</Version>
+    <Product>Hang It Out</Product>
+    <Company>Hang It Out</Company>
+    <Description>Screenshots and copies hang on a line at the top of your screen.</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\HangItOut.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
