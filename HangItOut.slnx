@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/HangItOut/HangItOut.csproj" />
+    <Project Path="src/HangItOut.Shell/HangItOut.Shell.csproj" />
   </Folder>
 </Solution>

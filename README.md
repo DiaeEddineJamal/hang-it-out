@@ -128,6 +128,14 @@ dotnet publish src\HangItOut\HangItOut.csproj -c Release -r win-x64 -o publish
 
 With the Visual Studio Build Tools and their C++ workload installed, this is a Native AOT build. Without them, or with `-p:PublishAot=false`, it is precompiled (ReadyToRun) instead.
 
+### MSIX package
+
+```powershell
+powershell -NoProfile -File tools\make-msix.ps1
+```
+
+builds `artifacts\msix\HangItOut-<version>-x64.msix`. Installed from the package, "Hang on Hang It Out" joins Windows 11's own right-click menu (a small native command in `src\HangItOut.Shell`), opening at sign-in becomes a startup task you can also switch in Settings › Apps › Startup, and `hangitout` works in any terminal. Pass `-Pfx` and `-PfxPassword` (or `-Thumbprint`) to sign with your certificate; without one, the script signs with a self-signed test certificate, which installs only where that certificate is trusted. `-Register` installs the unpacked build for testing when Developer Mode is on.
+
 The artwork lives in `art\`; `tools\make-icon.ps1` turns it into the app's icon. [PLAN.md](PLAN.md) explains how the app is put together and what was measured.
 
 ## Credits

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- "Hang on Hang It Out" in File Explorer's first right-click menu on
+       Windows 11. Windows loads this native DLL (an IExplorerCommand COM
+       server) from the MSIX package; see packaging\AppxManifest.xml. Compiled
+       ahead of time: no .NET runtime is loaded into Explorer's helper. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>HangItOut.Shell</AssemblyName>
+    <RootNamespace>HangItOut.Shell</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>1.0.0</Version>
+
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- The menu item follows Windows' display language. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <!-- The same fix as the app: VS 18's vcvarsall.bat runs vswhere.exe from the PATH. -->
+  <UsingTask TaskName="HangItOutShellAddToPath" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Folder ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var path = System.Environment.GetEnvironmentVariable("PATH") ?? "";
+        if (System.IO.Directory.Exists(Folder) && path.IndexOf(Folder, System.StringComparison.OrdinalIgnoreCase) < 0)
+            System.Environment.SetEnvironmentVariable("PATH", Folder + ";" + path);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="HangItOutShellFindVsWhere" BeforeTargets="SetupOSSpecificProps">
+    <HangItOutShellAddToPath Folder="$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer" />
+  </Target>
+
+</Project>

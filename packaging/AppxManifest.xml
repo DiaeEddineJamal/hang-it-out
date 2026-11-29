@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hang It Out's MSIX manifest. tools\make-msix.ps1 fills in the version and
+     the publisher (which must match the signing certificate's subject). -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 desktop desktop4 desktop5 com rescap">
+
+  <Identity Name="HangItOut" Publisher="$PUBLISHER$" Version="$VERSION$" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Hang It Out</DisplayName>
+    <PublisherDisplayName>$PUBLISHERNAME$</PublisherDisplayName>
+    <Logo>Assets\Package\StoreLogo.png</Logo>
+    <Description>Screenshots and copies hang on a line at the top of your screen.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-US" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="HangItOut.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Hang It Out"
+        Description="Screenshots and copies hang on a line at the top of your screen."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Package\Square150x150Logo.png"
+        Square44x44Logo="Assets\Package\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Package\Wide310x150Logo.png"
+                         Square71x71Logo="Assets\Package\Square71x71Logo.png"
+                         Square310x310Logo="Assets\Package\Square310x310Logo.png" />
+        <uap:SplashScreen Image="Assets\Package\SplashScreen.png" BackgroundColor="transparent" />
+      </uap:VisualElements>
+
+      <Extensions>
+        <!-- Open at sign-in: off until the app or the user turns it on. -->
+        <desktop:Extension Category="windows.startupTask" Executable="HangItOut.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="HangItOutStartup" Enabled="false" DisplayName="Hang It Out" />
+        </desktop:Extension>
+
+        <!-- "hangitout" in a terminal starts it; with the hang option and file names, it hangs them. -->
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="HangItOut.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="hangitout.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+
+        <!-- "Hang on Hang It Out" in File Explorer's first right-click menu. -->
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+$ITEMTYPES$
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+
+        <!-- The command itself: a native DLL, run by Windows in its own helper process. -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="Hang on Hang It Out">
+              <com:Class Id="820D7DB4-97DA-4311-A2A7-2DFECDC7BEA1" Path="HangItOut.Shell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

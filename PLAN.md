@@ -41,6 +41,30 @@ A read-only copy of the original lives in `reference/tendedero` (git-ignored).
   reaching the edge (250 ms of it the rest); ~4–6% of one core for the few
   seconds the photos settle, 0 when still; 27 MB working set with the line down.
 
+## MSIX package
+
+`tools\make-msix.ps1` lays out the published app, adds the File Explorer
+command (`src\HangItOut.Shell`), copies `HangItOut.pri` as `resources.pri`
+(what WinUI reads when packaged), draws the tile images from `art\icon.png`,
+fills in `packaging\AppxManifest.xml`, packs with makeappx and signs.
+
+- File Explorer: `HangItOut.Shell.dll` is a hand-written, Native AOT
+  IExplorerCommand COM server (no .NET runtime loaded into Explorer's helper),
+  registered as a surrogate COM class plus `windows.fileExplorerContextMenus`
+  for pictures and text files. On this Windows 11 build (26300) third-party
+  commands appear under "App extensions" in the new menu (with Customize menu
+  to pin them). Tested: the item shows with the app's icon and hands the file
+  to the app ("hung by hand").
+- Opening at sign-in is the `HangItOutStartup` startup task when packaged
+  (tested on and off from the tray menu); the HKCU Run key otherwise.
+- Packaged, the app writes no registry verb (the manifest has it).
+- Data: the packaged app uses `%LOCALAPPDATA%\HangItOut` like the unpackaged
+  one when that folder already exists (Windows does not redirect existing
+  folders), so both share one line.
+- Signing: a self-signed test certificate (CN=Luziv) is made when none is
+  given; a public release needs a trusted certificate (or the Microsoft
+  Store, which signs it), with the manifest's Publisher equal to its subject.
+
 ## Measured (Native AOT, the default published build)
 
 Same machine, same 6-item line, both builds measured back to back:
@@ -184,7 +208,8 @@ src/HangItOut/
 - [x] Rests when tucked: hands unused memory back to Windows (4–9 MB in RAM), no slower to come down
 - [x] Native AOT build, the default publish: tested end to end (text recognition, hand-off, folder watching, clipboard notes, search, Fluent and translated menus, first-run dialog)
 - [x] Search and held windows: no caption buttons drawn over the content (title bar height collapsed)
-- [ ] MSIX package and signing — needs a signing certificate; would put "Hang on Hang It Out" in Windows 11's first-level menu
+- [x] MSIX package (tools/make-msix.ps1): Windows 11 menu command, startup task, terminal alias; tested installed
+- [ ] Trusted signing for the MSIX (certificate or Microsoft Store)
 - [x] MIT licence (LICENSE); THIRD-PARTY-NOTICES.md keeps the original MIT notice; README
 
 ## Licence notes
