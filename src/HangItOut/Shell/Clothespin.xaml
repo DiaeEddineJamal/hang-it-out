@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="HangItOut.Shell.Clothespin"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="9" Height="26" IsHitTestVisible="False">
+
+    <UserControl.Resources>
+        <!-- Brushed aluminium for what comes and goes. -->
+        <LinearGradientBrush x:Key="Silver" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Color="#B3B3B3" Offset="0" />
+            <GradientStop Color="#EDEDED" Offset="0.35" />
+            <GradientStop Color="#D1D1D1" Offset="0.65" />
+            <GradientStop Color="#9E9E9E" Offset="1" />
+        </LinearGradientBrush>
+        <!-- Space grey for what you pinned. -->
+        <LinearGradientBrush x:Key="SpaceGrey" StartPoint="0,0.5" EndPoint="1,0.5">
+            <GradientStop Color="#4D4D4D" Offset="0" />
+            <GradientStop Color="#787878" Offset="0.35" />
+            <GradientStop Color="#616161" Offset="0.65" />
+            <GradientStop Color="#3D3D3D" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SilverEdge" StartPoint="0.5,0" EndPoint="0.5,1">
+            <GradientStop Color="#E6FFFFFF" Offset="0" />
+            <GradientStop Color="#2E000000" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="SpaceGreyEdge" StartPoint="0.5,0" EndPoint="0.5,1">
+            <GradientStop Color="#73FFFFFF" Offset="0" />
+            <GradientStop Color="#2E000000" Offset="1" />
+        </LinearGradientBrush>
+    </UserControl.Resources>
+
+    <Grid>
+        <Canvas x:Name="ShadowHost" Width="9" Height="26" />
+        <Rectangle x:Name="Metal" Width="9" Height="26" RadiusX="3.5" RadiusY="3.5"
+                   Fill="{StaticResource Silver}" Stroke="{StaticResource SilverEdge}" StrokeThickness="0.6" />
+        <!-- The slot the line passes through. -->
+        <Rectangle x:Name="Slot" Width="5" Height="1.4" RadiusX="0.7" RadiusY="0.7"
+                   VerticalAlignment="Top" Margin="0,8.5,0,0" Fill="#52000000" />
+    </Grid>
+</UserControl>

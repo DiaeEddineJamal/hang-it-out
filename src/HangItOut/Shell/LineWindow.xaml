@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="HangItOut.Shell.LineWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Hang It Out">
+
+    <!-- No background anywhere: only the rope and what hangs on it are drawn. -->
+    <Canvas x:Name="Stage">
+        <Path x:Name="RopeShadow" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        <Path x:Name="RopeCore" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        <Path x:Name="RopeShine" StrokeThickness="0.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+
+        <Border x:Name="Hint" Visibility="Collapsed" CornerRadius="14" Padding="12,6"
+                Background="{ThemeResource HintFill}"
+                BorderBrush="{ThemeResource HintOutline}" BorderThickness="0.5">
+            <TextBlock x:Name="HintText" FontSize="12" FontWeight="SemiBold"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="Take a screenshot and it will hang here" />
+        </Border>
+
+        <Canvas x:Name="Cards" />
+    </Canvas>
+</Window>

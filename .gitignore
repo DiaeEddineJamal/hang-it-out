@@ -1,0 +1,7 @@
+reference/
+bin/
+obj/
+.vs/
+*.user
+AppPackages/
+BundleArtifacts/

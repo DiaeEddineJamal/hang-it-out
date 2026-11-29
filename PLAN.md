@@ -1,0 +1,135 @@
+# Hang It Out — build plan
+
+A Windows 11 port of [tendedero](https://github.com/alejandrobujan/tendedero) (MIT).
+Screenshots, copied text, links and images hang on a line just above the top
+edge of the screen. Rest the pointer at the top centre and the line glides down.
+
+A read-only copy of the original lives in `reference/tendedero` (git-ignored).
+
+## Stack
+
+| Piece | Choice |
+|---|---|
+| Language / runtime | C# 14, .NET 10 (LTS), Native AOT for release builds |
+| UI | WinUI 3 (Windows App SDK 2.x), Fluent, Mica / Acrylic |
+| Animation | `Microsoft.UI.Composition` visual layer: spring animations run on the compositor thread, so swinging costs ~0 CPU |
+| Packaging | Single-project MSIX (identity needed for Share, Explorer menu, StartupTask); unpackaged for dev runs |
+| Settings | `ApplicationData.LocalSettings`, same keys as the original |
+| Strings | `.resw` per language, ported from the original's 15 `.lproj` files |
+
+## Measured (Milestone 1, Release build, JIT)
+
+| State | CPU | Memory |
+|---|---|---|
+| Tucked away | ~0% (0–30 ms per 10 s) | 143 MB working set, 108 MB private |
+| Line down, still | ~0.3% | same |
+| Line down, breeze swinging | ~1.8% | same |
+
+A blank WinUI 3 window already costs ~125 MB here, so the runtime, not the
+app, is most of the memory. Native AOT (needs the VS C++ build tools) is the
+next lever; not measured yet.
+
+Lessons: a layered click-through window made every animation frame several
+times dearer, so clicks pass through via a window region instead. Expression
+animations run every frame; size shadows directly. Animating over a
+full-screen game costs ~19% CPU, so the line stays away from full-screen apps.
+
+## Performance budget
+
+- Idle RAM ≤ 50 MB with 20 photos on the line (thumbnails decoded at 2× card size, never full size).
+- Idle CPU 0%: no polling. File watcher, clipboard listener, hotkeys and a low-level mouse hook only.
+- The breeze gust timer (every 7–16 s) runs only while the line is shown.
+- Cold start < 300 ms to tray icon.
+
+## Architecture
+
+```
+src/HangItOut/
+  App.xaml(.cs)              single instance, tray icon, startup
+  Model/
+    Line.cs                  what hangs, order, pins, capacity, undo stack   (Line.swift)
+    Pegged.cs                one item: file, kind, pinned, held, tilt        (Line.swift)
+    Settings.cs              all user settings                               (UserDefaults)
+  Watchers/
+    ScreenshotWatcher.cs     Pictures\Screenshots, Videos\Screen Recordings, extra folders
+    ClipboardWatcher.cs      AddClipboardFormatListener; honours ExcludeClipboardContentFromMonitorProcessing
+    Inbox.cs                 our own capture folder, moves captures out of Pictures
+    FullScreen.cs            SHQueryUserNotificationState
+  Input/
+    EdgeReveal.cs            pointer rests at top-centre of a monitor → reveal there
+    HotKeys.cs               RegisterHotKey, rebindable
+  Shell/
+    LineWindow.cs            borderless, transparent, topmost strip per monitor; click-through outside cards
+    CaptureFlight.cs         capture flies up to the line, morphing into the card
+    Clothespin / GlassFrame  composition-drawn visuals
+    NoteSheet.cs             copied text drawn as a note (Markdown, RTF, code)
+    HeldWindow.cs            item held in front of you, Actual Size
+    ZoomWindow.cs            larger copy on hover
+    PreviewWindow.cs         Quick Look equivalent (Space)
+    SearchBar.cs             search field under the line
+    TrayMenu.cs              all settings
+  Services/
+    Ocr.cs                   Windows.Media.Ocr, on device
+    Share.cs                 DataTransferManager share sheet
+    Markup.cs                open in Snipping Tool editor, re-hang the result
+    Trim.cs                  Windows.Media.Editing trim for recordings
+    Sounds.cs
+  Strings/<lang>/Resources.resw
+```
+
+## Feature parity checklist
+
+### Milestone 1 — the line
+- [x] Transparent topmost strip on each monitor, hidden above the top edge
+- [x] Rope, clothespins, glass frames, light and dark
+- [x] Rest pointer at top-centre → line glides down on that monitor; leave → tucks away
+- [x] Items drop on with a spring and swing (stiffness 46, damping 2.6)
+- [x] Breeze: random gust every 7–16 s, each card nudged 1.6–3.4° after 0–0.35 s
+- [x] Fall when removed (the 3° copied nudge comes with click-to-copy, Milestone 3)
+- [ ] Sizes Small / Medium / Large (0.8 / 1 / 1.35; card 150 pt, photo max 104 pt) — layout done, menu in Milestone 4
+- [x] Empty state: "Take a screenshot and it will hang here"
+
+### Milestone 2 — what hangs
+- [ ] Screenshots folder watcher, hang instantly
+- [ ] Handle screenshots: move into our inbox, restore on quit / turn off
+- [ ] Copy each screenshot to the clipboard as it hangs
+- [ ] Screen recordings with a play button, first frame as thumbnail
+- [ ] Extra watched folders
+- [ ] Hang what you copy: images, text (note), links (site + path), each toggleable
+- [ ] Never keep private clipboard data; never re-hang what we copied ourselves
+- [ ] Keep on line: as many as fit / N photos
+- [ ] Capture flight animation
+
+### Milestone 3 — gestures
+- [ ] Click copies (notes copy styled text); "Copied" badge
+- [ ] Double click opens (links open in browser)
+- [ ] Press and hold: Markup (photos), trim (recordings), edit (notes)
+- [ ] Space: preview. Del: let go. Corner ✕
+- [ ] Drag to an app = copy; drag to a folder = move off the line; drag to Recycle Bin = let go
+- [ ] Shift-click multi-select; Ctrl+C, Del, drag act on all; Esc clears
+- [ ] Ctrl+Z undo (let go, pin, save to Desktop, whole selections)
+- [ ] Context menu: Copy, Copy Path(s), Open, Preview, Markup, Show in Explorer, Share…, Save to Desktop, Pin/Unpin, Hold/Hang back, Take down, Take down everything left/right, Move to Recycle Bin
+- [ ] Pin: left of the knot on a grey clip, never pushed off
+- [ ] Hold: floating window, selectable text for notes, Actual Size, Hang everything back
+- [ ] Zoom on hover
+
+### Milestone 4 — search, shell, settings
+- [ ] OCR every screenshot as it hangs; search notes and links too
+- [ ] Ctrl+Alt+F search bar; Return copies newest match; "%d of %d"
+- [ ] Ctrl+Alt+T show/hide; both shortcuts rebindable
+- [ ] Explorer right-click: "Hang on Hang It Out" (pinned)
+- [ ] Tray menu: show/hide, take everything down / put back, screenshots options, open folder, hang what you copy, keep on line, size, bring the line down (pointer / new item / over full screen), zoom on hover, sounds, shortcuts, open at login, quit
+- [ ] First-run prompts: handle screenshots, hang what you copy, open at login
+- [x] Hide while a full-screen app runs (unless enabled)
+- [ ] 15 languages
+
+### Milestone 5 — ship
+- [ ] Own icon (the Tendedero icon is not licensed)
+- [ ] Native AOT release build, MSIX, signing
+- [ ] LICENSE with the original MIT notice
+
+## Licence notes
+
+The original code is MIT: keep Alejandro Buján's copyright notice in our
+LICENSE. The name "Tendedero", its icon and its README art are not licensed;
+Hang It Out uses its own.
