@@ -18,6 +18,7 @@
   <img alt="Windows 11" src="https://img.shields.io/badge/Windows-11-0078D4?style=flat-square">
   <img alt=".NET 10 Native AOT" src="https://img.shields.io/badge/.NET%2010-Native%20AOT-512BD4?style=flat-square">
   <img alt="WinUI 3" src="https://img.shields.io/badge/UI-WinUI%203-6E6EF0?style=flat-square">
+  <img alt="MIT License" src="https://img.shields.io/badge/License-MIT-3DA639?style=flat-square">
 </p>
 
 <p align="center">
@@ -133,4 +134,4 @@ The artwork lives in `art\`; `tools\make-icon.ps1` turns it into the app's icon.
 
 Hang It Out is a Windows port of [Tendedero](https://github.com/alejandrobujan/tendedero) by Alejandro Buján (MIT); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The Tendedero name and icon are not used.
 
-Licence for Hang It Out itself: not chosen yet.
+Hang It Out is released under the [MIT License](LICENSE).

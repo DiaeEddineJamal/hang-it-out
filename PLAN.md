@@ -185,7 +185,7 @@ src/HangItOut/
 - [x] Native AOT build, the default publish: tested end to end (text recognition, hand-off, folder watching, clipboard notes, search, Fluent and translated menus, first-run dialog)
 - [x] Search and held windows: no caption buttons drawn over the content (title bar height collapsed)
 - [ ] MSIX package and signing — needs a signing certificate; would put "Hang on Hang It Out" in Windows 11's first-level menu
-- [x] THIRD-PARTY-NOTICES.md with the original MIT notice; README; licence for Hang It Out itself left to the owner
+- [x] MIT licence (LICENSE); THIRD-PARTY-NOTICES.md keeps the original MIT notice; README
 
 ## Licence notes
 
