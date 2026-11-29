@@ -35,6 +35,70 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     public static partial int GetClassName(nint hWnd, char* buffer, int max);
 
+    // Clipboard
+    public const uint WM_CLIPBOARDUPDATE = 0x031D;
+    public const uint CF_BITMAP = 2, CF_DIB = 8, CF_UNICODETEXT = 13, CF_HDROP = 15, CF_DIBV5 = 17;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool AddClipboardFormatListener(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool RemoveClipboardFormatListener(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    public static partial uint GetClipboardSequenceNumber();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool OpenClipboard(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseClipboard();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsClipboardFormatAvailable(uint format);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetClipboardData(uint format);
+
+    [LibraryImport("user32.dll", EntryPoint = "RegisterClipboardFormatW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial uint RegisterClipboardFormat(string name);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GlobalLock(nint hMem);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GlobalUnlock(nint hMem);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nuint GlobalSize(nint hMem);
+
+    /// A copy of a clipboard format's bytes, or null. The clipboard must be open.
+    public static byte[]? ClipboardBytes(uint format, int maxBytes)
+    {
+        var handle = GetClipboardData(format);
+        if (handle == 0) return null;
+        var size = (long)GlobalSize(handle);
+        if (size <= 0 || size > maxBytes) return null;
+        var p = GlobalLock(handle);
+        if (p == 0) return null;
+        try
+        {
+            var bytes = new byte[size];
+            Marshal.Copy(p, bytes, 0, (int)size);
+            return bytes;
+        }
+        finally
+        {
+            GlobalUnlock(handle);
+        }
+    }
+
     public static string ClassOf(nint hwnd)
     {
         var buffer = stackalloc char[64];

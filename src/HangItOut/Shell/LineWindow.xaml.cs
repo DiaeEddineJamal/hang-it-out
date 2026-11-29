@@ -107,6 +107,7 @@ public sealed partial class LineWindow : Window
         _regionTimer.IsRepeating = false;
         _regionTimer.Tick += (_, _) => ApplyRegion();
 
+        Cards.PointerWheelChanged += OnWheel;
         _line.Added += OnAdded;
         _line.Dropping += OnDropping;
         _line.Changed += Relayout;
@@ -151,8 +152,9 @@ public sealed partial class LineWindow : Window
         try
         {
             var width = _width;
+            // A narrower screen packs the photos closer rather than letting
+            // any go: only a new arrival pushes the oldest off.
             _line.VisibleCount = Layout.Fits(width);
-            _line.Trim();
 
             Stage.Width = width;
             Stage.Height = Layout.PanelHeight;
@@ -160,13 +162,20 @@ public sealed partial class LineWindow : Window
 
             var live = _line.Live.ToList();
             var pinned = _line.PinnedLead;
+            var keep = _line.KeepOnLine is not null;
+            _line.Scroll = Math.Clamp(_line.Scroll, 0, MaxScroll());
             for (var i = 0; i < live.Count; i++)
             {
                 if (!_cards.TryGetValue(live[i].Id, out var card)) continue;
-                var x = Layout.X(i, live.Count, width, _line.VisibleCount, 0, pinned, _line.KeepOnLine is not null);
+                var x = Layout.X(i, live.Count, width, _line.VisibleCount, _line.Scroll, pinned, keep);
                 Canvas.SetLeft(card, x - card.Width / 2);
                 Canvas.SetTop(card, Layout.RopeY(x, width) - Layout.PinAbove);
                 Canvas.SetZIndex(card, i < pinned ? 1 : 0);
+                // On a line that scrolls, photos fade out before they reach
+                // an edge of the screen, and stop taking clicks.
+                var fade = Math.Clamp(Math.Min(x, width - x) / 90, 0, 1);
+                card.Opacity = fade;
+                card.IsHitTestVisible = fade > 0.5;
             }
 
             Hint.Visibility = live.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -185,6 +194,39 @@ public sealed partial class LineWindow : Window
         {
             _relayingOut = false;
         }
+    }
+
+    /// How far a line kept longer than the screen can scroll towards older photos.
+    private double MaxScroll() =>
+        _line.KeepOnLine is null ? 0 : Math.Max(0, _line.LiveCount - _line.VisibleCount) * Layout.Spacing;
+
+    /// The mouse wheel moves along a line that is longer than the screen.
+    private void OnWheel(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        if (MaxScroll() <= 0) return;
+        var delta = e.GetCurrentPoint(Stage).Properties.MouseWheelDelta;
+        _line.Scroll = Math.Clamp(_line.Scroll + delta / 120.0 * Layout.Spacing, 0, MaxScroll());
+        Relayout();
+        e.Handled = true;
+    }
+
+    /// Where a card's frame is on screen, in pixels, once the line is down.
+    public bool TryGetCardRect(Guid id, out RectInt32 rect)
+    {
+        rect = default;
+        if (!_cards.TryGetValue(id, out var card)) return false;
+        double left = Canvas.GetLeft(card), top = Canvas.GetTop(card) + Layout.CardTop;
+        rect = new RectInt32(
+            _bounds.X + (int)Math.Round(left * _scale), _bounds.Y + (int)Math.Round(top * _scale),
+            (int)Math.Round(card.Width * _scale), (int)Math.Round((card.Height - Layout.CardTop) * _scale));
+        return true;
+    }
+
+    public void Land(Guid id)
+    {
+        if (!_cards.TryGetValue(id, out var card)) return;
+        HoldWholeStrip(3);
+        card.Land();
     }
 
     // MARK: Where clicks land
@@ -234,14 +276,15 @@ public sealed partial class LineWindow : Window
         }
         var region = Win32.CreatePolygonRgn(points, points.Length, 1);
 
-        // Each photo, with room for its swing, hover and soft shadow.
+        // Each photo at rest, with room for its lean, its hover growth and
+        // the whole of its soft shadow. Swings take the whole strip.
         foreach (var card in _cards.Values)
         {
             if (card.Item.Falling) continue;
             double left = Canvas.GetLeft(card), top = Canvas.GetTop(card);
-            var r = Win32.CreateRoundRectRgn(
-                Px(left - 18), Px(top - 2), Px(left + card.Width + 18), Px(top + card.Height + 34),
-                Px(40), Px(40));
+            var side = card.Height * Math.Sin(3.5 * Math.PI / 180) + 30;
+            var r = Win32.CreateRectRgn(
+                Px(left - side), Px(top - 4), Px(left + card.Width + side), Px(top + card.Height + 46));
             Win32.CombineRgn(region, region, r, Win32.RGN_OR);
             Win32.DeleteObject(r);
         }
@@ -335,9 +378,17 @@ public sealed partial class LineWindow : Window
         _cards[item.Id] = card;
         Cards.Children.Add(card);
         Relayout();
-        card.Arrive(animate: _revealed);
-        // The drop and its first big swing.
-        if (_revealed) HoldWholeStrip(1.1);
+        if (item.Flying && _revealed)
+        {
+            card.HideForFlight();
+        }
+        else
+        {
+            item.Flying = false;
+            card.Arrive(animate: _revealed);
+        }
+        // The drop and its swing, until it has nearly settled.
+        if (_revealed) HoldWholeStrip(3);
     }
 
     private void OnDropping(Pegged item)
@@ -464,8 +515,28 @@ public sealed partial class LineWindow : Window
     private void Gust()
     {
         if (!_revealed) return;
+        // Nothing clipped while the photos sway and settle.
+        HoldWholeStrip(5.5);
         foreach (var card in _cards.Values) card.Breeze();
         ScheduleGust();
+    }
+
+    /// Development only: the line drawn to a PNG file, without looking at
+    /// the screen. Compositor effects (shadows, swing) are not included.
+    public async Task SnapshotAsync(string path)
+    {
+        var rtb = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+        await rtb.RenderAsync(Stage);
+        var pixels = await rtb.GetPixelsAsync();
+        using var file = new FileStream(path, FileMode.Create);
+        using var stream = file.AsRandomAccessStream();
+        var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(
+            Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+        var dpi = 96 * _scale;
+        encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+            (uint)rtb.PixelWidth, (uint)rtb.PixelHeight, dpi, dpi,
+            System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.ToArray(pixels));
+        await encoder.FlushAsync();
     }
 
     public void Shutdown()

@@ -1,16 +1,25 @@
 using HangItOut.Model;
+using HangItOut.Native;
+using HangItOut.Services;
 using HangItOut.Shell;
 using HangItOut.Watchers;
 using Microsoft.UI.Xaml;
+using Windows.Graphics;
 
 namespace HangItOut;
 
 public partial class App : Application
 {
-    private Line? _line;
-    private LineWindow? _window;
-    private TrayIcon? _tray;
-    private ScreenshotFolder? _screenshots;
+    private Line _line = null!;
+    private LineWindow _window = null!;
+    private FlightWindow? _flight;
+    private TrayIcon _tray = null!;
+    private Captures _captures = null!;
+    private ClipboardWatcher _clipboard = null!;
+
+    /// Screenshots that hung in the last few seconds, by pixel size, so a
+    /// copy of the same capture on the clipboard does not hang twice.
+    private readonly List<(DateTime At, int Width, int Height)> _recent = [];
 
     public App()
     {
@@ -21,42 +30,202 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        // Command line, for development:
-        //   --folder <path>  watch this folder instead of Pictures\Screenshots
-        //   --reveal         bring the line down at start
-        var argv = Environment.GetCommandLineArgs();
-        var folderIndex = Array.IndexOf(argv, "--folder");
-        var folder = folderIndex >= 0 && folderIndex + 1 < argv.Length ? argv[folderIndex + 1] : ScreenshotFolder.DefaultFolder();
+        Settings.Load();
+        FullScreen.ShowLineOver = Settings.Current.ShowOverFullScreen;
 
         _line = new Line();
         _window = new LineWindow(_line);
+        _window.Watcher.RevealFromEdge = Settings.Current.RevealFromEdge;
+        var ui = _window.DispatcherQueue;
 
-        _tray = new TrayIcon { IsLineShown = () => _window.IsRevealed };
+        _tray = new TrayIcon { Menu = BuildMenu };
         _tray.ToggleRequested += _window.Toggle;
-        _tray.QuitRequested += Quit;
 
-        _screenshots = new ScreenshotFolder(folder, _window.DispatcherQueue);
-        foreach (var path in _screenshots.Newest(_line.MaxItems))
+        // What hung last time comes back, quietly.
+        var restored = new List<(Pegged, bool)>();
+        foreach (var entry in Settings.Current.Line)
         {
-            if (await Thumbnails.LoadAsync(path) is { } item) _line.Add(item);
+            if (await Thumbnails.LoadAsync(entry.Path) is { } item) restored.Add((item, entry.Pinned));
         }
-        _screenshots.Created += async path =>
-        {
-            if (_line.Contains(path)) return;
-            if (await Thumbnails.LoadAsync(path) is not { } item || _line.Contains(path)) return;
-            // The line comes down for a moment and the new photo drops on.
-            _window.Reveal(peekFor: 2.5);
-            _line.Add(item);
-        };
+        _line.Restore(restored);
 
+        _captures = new Captures(ui);
+        _captures.Ready += (path, fresh) => _ = HangAsync(path, fresh);
+
+        _clipboard = new ClipboardWatcher(ui) { JustCaptured = JustCaptured };
+        _clipboard.Saved += path => _ = HangAsync(path, fresh: true, copied: true);
+
+        // For development: --reveal brings the line down at start, and
+        // --snapshot <file> draws it to a PNG without touching the screen.
+        var argv = Environment.GetCommandLineArgs();
         if (argv.Contains("--reveal")) _window.Reveal(onPurpose: true);
+#if DEBUG
+        var at = Array.IndexOf(argv, "--snapshot");
+        if (at >= 0 && at + 1 < argv.Length)
+        {
+            _window.Reveal(onPurpose: true);
+            await Task.Delay(1500);
+            await _window.SnapshotAsync(argv[at + 1]);
+        }
+#endif
+    }
+
+    /// Hangs a new file: the line comes down for a moment and the capture
+    /// flies up to its place, or simply drops on.
+    private async Task HangAsync(string path, bool fresh, bool copied = false)
+    {
+        if (_line.Contains(path)) return;
+        if (await Thumbnails.LoadAsync(path) is not { } item || _line.Contains(path)) return;
+
+        if (item.Kind == PeggedKind.Photo && fresh && !copied)
+        {
+            _recent.Add((DateTime.UtcNow, item.PixelWidth, item.PixelHeight));
+            // "Copy each screenshot": ready to paste the moment it hangs.
+            if (Settings.Current.CopyScreenshots) _ = Clip.CopyAsync(item);
+        }
+
+        if (Settings.Current.PeekOnNew) _window.Reveal(peekFor: 2.5);
+
+        // A picture flies in from where it was on screen; text drops on.
+        var monitor = Win32.MonitorUnderCursor();
+        item.Flying = fresh && _window.IsRevealed && item.Kind == PeggedKind.Photo;
+        _line.Add(item);
+        if (item.Flying)
+        {
+            // Let the line lay out the new card before measuring where it goes.
+            await Task.Yield();
+            if (_window.TryGetCardRect(item.Id, out var to))
+            {
+                _flight ??= new FlightWindow();
+                _flight.Fly(path, StartRect(item, monitor), to, item.Tilt, monitor, () => _window.Land(item.Id));
+            }
+            else
+            {
+                _window.Land(item.Id);
+            }
+        }
+    }
+
+    /// Where a capture was on screen. Windows does not record it, so: a
+    /// capture the size of a monitor is that monitor; anything else was
+    /// most likely dragged out ending at the pointer, so its bottom-right
+    /// corner is there.
+    private static RectInt32 StartRect(Pegged item, nint monitor)
+    {
+        int w = item.PixelWidth, h = item.PixelHeight;
+        var m = Win32.MonitorInfo(monitor).rcMonitor;
+        if (w == m.Width && h == m.Height) return new RectInt32(m.Left, m.Top, w, h);
+
+        // Too big to fit: shown at most most of the monitor.
+        var fit = Math.Min(1.0, Math.Min(m.Width * 0.8 / w, m.Height * 0.8 / h));
+        w = (int)(w * fit);
+        h = (int)(h * fit);
+        Win32.GetCursorPos(out var p);
+        var x = Math.Clamp(p.X - w, m.Left, m.Right - w);
+        var y = Math.Clamp(p.Y - h, m.Top, m.Bottom - h);
+        return new RectInt32(x, y, w, h);
+    }
+
+    private bool JustCaptured(int width, int height)
+    {
+        _recent.RemoveAll(r => DateTime.UtcNow - r.At > TimeSpan.FromSeconds(6));
+        return _recent.Any(r => r.Width == width && r.Height == height);
+    }
+
+    // MARK: The tray menu (a plain menu until Milestone 4 brings the Fluent one)
+
+    private IReadOnlyList<MenuEntry?> BuildMenu()
+    {
+        var s = Settings.Current;
+        var keep = _line.KeepOnLine;
+        var folders = s.ExtraFolders.Select(f => (MenuEntry?)new MenuEntry(f, () => RemoveFolder(f), Checked: true)).ToList();
+        if (folders.Count > 0) folders.Add(null);
+        folders.Add(new MenuEntry("Add folder…", AddFolder));
+
+        return
+        [
+            new MenuEntry(_window.IsRevealed ? "Hide line\tCtrl+Alt+T" : "Show line\tCtrl+Alt+T", _window.Toggle),
+            null,
+            new MenuEntry("Screenshots", Children:
+            [
+                new MenuEntry("Handle screenshots", () => Toggle(() => s.HandleScreenshots = !s.HandleScreenshots), s.HandleScreenshots),
+                new MenuEntry("Copy each screenshot", () => Toggle(() => s.CopyScreenshots = !s.CopyScreenshots), s.CopyScreenshots),
+                null,
+                new MenuEntry("Open screenshots folder", OpenInbox),
+            ]),
+            new MenuEntry("Hang what you copy", Children:
+            [
+                new MenuEntry("Images", () => Toggle(() => s.ClipboardImages = !s.ClipboardImages), s.ClipboardImages),
+                new MenuEntry("Text", () => Toggle(() => s.ClipboardText = !s.ClipboardText), s.ClipboardText),
+                new MenuEntry("Links", () => Toggle(() => s.ClipboardLinks = !s.ClipboardLinks), s.ClipboardLinks),
+            ], Checked: s.ClipboardImages || s.ClipboardText || s.ClipboardLinks),
+            new MenuEntry("Keep on line", Children:
+            [
+                new MenuEntry("As many as fit", () => _line.KeepOnLine = null, keep is null),
+                .. Line.KeepChoices.Select(n => (MenuEntry?)new MenuEntry($"{n} photos", () => _line.KeepOnLine = n, keep == n)),
+            ]),
+            new MenuEntry("Also watch folders", Children: folders),
+            new MenuEntry("Bring the line down", Children:
+            [
+                new MenuEntry("When the pointer rests at the top", () => Toggle(() =>
+                {
+                    s.RevealFromEdge = !s.RevealFromEdge;
+                    _window.Watcher.RevealFromEdge = s.RevealFromEdge;
+                }), s.RevealFromEdge),
+                new MenuEntry("When something new hangs", () => Toggle(() => s.PeekOnNew = !s.PeekOnNew), s.PeekOnNew),
+                new MenuEntry("Over full screen apps", () => Toggle(() =>
+                {
+                    s.ShowOverFullScreen = !s.ShowOverFullScreen;
+                    FullScreen.ShowLineOver = s.ShowOverFullScreen;
+                }), s.ShowOverFullScreen),
+            ]),
+            null,
+            new MenuEntry("Quit Hang It Out", Quit),
+        ];
+    }
+
+    private void Toggle(Action change)
+    {
+        change();
+        Settings.Save();
+        _clipboard.Update();
+    }
+
+    private static void OpenInbox()
+    {
+        Directory.CreateDirectory(AppPaths.Inbox);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppPaths.Inbox) { UseShellExecute = true });
+    }
+
+    private async void AddFolder()
+    {
+        var picker = new Windows.Storage.Pickers.FolderPicker();
+        picker.FileTypeFilter.Add("*");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, MessageWindow.Shared.Handle);
+        if (await picker.PickSingleFolderAsync() is not { } folder) return;
+        if (!Settings.Current.ExtraFolders.Contains(folder.Path, StringComparer.OrdinalIgnoreCase))
+        {
+            Settings.Current.ExtraFolders.Add(folder.Path);
+            Settings.Save();
+            _captures.Restart();
+        }
+    }
+
+    private void RemoveFolder(string folder)
+    {
+        Settings.Current.ExtraFolders.RemoveAll(f => string.Equals(f, folder, StringComparison.OrdinalIgnoreCase));
+        Settings.Save();
+        _captures.Restart();
     }
 
     private void Quit()
     {
-        _screenshots?.Dispose();
-        _tray?.Dispose();
-        _window?.Shutdown();
+        _captures.Dispose();
+        _clipboard.Dispose();
+        _tray.Dispose();
+        _flight?.Close();
+        _window.Shutdown();
+        MessageWindow.Shared.Dispose();
         Exit();
     }
 }

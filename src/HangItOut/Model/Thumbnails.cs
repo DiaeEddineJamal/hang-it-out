@@ -1,37 +1,56 @@
 using HangItOut.Shell;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
+using Windows.Storage;
+using Windows.Storage.FileProperties;
 
 namespace HangItOut.Model;
 
-/// Reads an image just large enough for its card: twice the card's size, as
-/// on a high-DPI screen, and no more, since every photo on the line keeps
-/// one in memory.
+/// Turns a file into something that hangs. Pictures are read just large
+/// enough for their card: twice its size, as on a high-DPI screen, and no
+/// more, since every photo on the line keeps one in memory.
 internal static class Thumbnails
 {
+    private static readonly HashSet<string> ImageExtensions =
+        new([".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".heic", ".tif", ".tiff"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> RecordingExtensions =
+        new([".mp4", ".mov", ".mkv", ".webm", ".avi", ".wmv"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> TextExtensions =
+        new([".txt", ".rtf", ".md"], StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsImage(string path) => ImageExtensions.Contains(Path.GetExtension(path));
+    public static bool IsRecording(string path) => RecordingExtensions.Contains(Path.GetExtension(path));
+    public static bool IsText(string path) => TextExtensions.Contains(Path.GetExtension(path));
+
     public static async Task<Pegged?> LoadAsync(string path)
+    {
+        if (!File.Exists(path)) return null;
+        if (IsText(path)) return LoadNote(path);
+        if (IsRecording(path)) return await LoadRecordingAsync(path);
+        if (IsImage(path)) return await LoadImageAsync(path);
+        return null;
+    }
+
+    private static Pegged? LoadNote(string path)
+    {
+        if (Note.Read(path) is not { } note) return null;
+        return new Pegged { Path = path, Kind = note.Link is null ? PeggedKind.Note : PeggedKind.Link, Note = note };
+    }
+
+    private static async Task<Pegged?> LoadImageAsync(string path)
     {
         // A capture can still be being written when it is noticed.
         for (var attempt = 0; attempt < 12; attempt++)
         {
             try
             {
-                using var file = new FileStream(path, FileMode.Open, FileAccess.Read,
-                                                FileShare.ReadWrite | FileShare.Delete);
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var stream = file.AsRandomAccessStream();
                 var decoder = await BitmapDecoder.CreateAsync(stream);
                 int width = (int)decoder.OrientedPixelWidth, height = (int)decoder.OrientedPixelHeight;
-
-                var (photoWidth, _) = Layout.PhotoSize(width, height);
-                var bitmap = new BitmapImage
-                {
-                    DecodePixelType = DecodePixelType.Physical,
-                    DecodePixelWidth = Math.Min(width, (int)Math.Ceiling(photoWidth * 2 * 1.035)),
-                };
                 stream.Seek(0);
-                await bitmap.SetSourceAsync(stream);
-
-                return new Pegged { Path = path, PixelWidth = width, PixelHeight = height, Thumb = bitmap };
+                var bitmap = await DecodeAsync(stream, width, height);
+                return new Pegged { Path = path, Kind = PeggedKind.Photo, PixelWidth = width, PixelHeight = height, Thumb = bitmap };
             }
             catch (FileNotFoundException)
             {
@@ -43,5 +62,66 @@ internal static class Thumbnails
             }
         }
         return null;
+    }
+
+    /// A recording shows its first frame, from the Windows thumbnail service.
+    private static async Task<Pegged?> LoadRecordingAsync(string path)
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            try
+            {
+                var file = await StorageFile.GetFileFromPathAsync(path);
+                using var thumb = await file.GetThumbnailAsync(ThumbnailMode.SingleItem,
+                    (uint)Math.Ceiling(Layout.CardWidth * 2), ThumbnailOptions.ResizeThumbnail);
+                if (thumb is null || thumb.OriginalWidth == 0) throw new InvalidDataException("No thumbnail yet");
+                var bitmap = new BitmapImage();
+                await bitmap.SetSourceAsync(thumb);
+                return new Pegged
+                {
+                    Path = path, Kind = PeggedKind.Recording,
+                    PixelWidth = (int)thumb.OriginalWidth, PixelHeight = (int)thumb.OriginalHeight, Thumb = bitmap,
+                };
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
+            catch (Exception)
+            {
+                await Task.Delay(500);
+            }
+        }
+        return null;
+    }
+
+    private static async Task<BitmapImage> DecodeAsync(Windows.Storage.Streams.IRandomAccessStream stream, int width, int height)
+    {
+        var (photoWidth, _) = Layout.PhotoSize(width, height);
+        var bitmap = new BitmapImage
+        {
+            DecodePixelType = DecodePixelType.Physical,
+            DecodePixelWidth = Math.Min(width, (int)Math.Ceiling(photoWidth * 2 * 1.035)),
+        };
+        await bitmap.SetSourceAsync(stream);
+        return bitmap;
+    }
+
+    /// The same picture at up to <paramref name="maxWidth"/> pixels, for a
+    /// capture flying in from full size. Let go of it once it has landed.
+    public static async Task<BitmapImage?> LargeAsync(string path, int maxWidth)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var stream = file.AsRandomAccessStream();
+            var bitmap = new BitmapImage { DecodePixelType = DecodePixelType.Physical, DecodePixelWidth = maxWidth };
+            await bitmap.SetSourceAsync(stream);
+            return bitmap;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 }

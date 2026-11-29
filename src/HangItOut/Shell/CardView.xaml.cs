@@ -32,7 +32,25 @@ public sealed partial class CardView : UserControl
         _c = _body.Compositor;
         _shadow = Shadows.Attach(Frame, ShadowHost, blur: 20f, offsetY: 5f, opacity: 0.18f);
 
-        PhotoBrush.ImageSource = item.Thumb;
+        if (item.Note is { } note)
+        {
+            // Copied text: a sheet in place of the photo, its height what
+            // the words need, between a strip and a full card.
+            var sheet = new NoteView(note);
+            var u = (Layout.CardWidth - 14) / NoteView.DesignWidth;
+            var height = Math.Clamp(sheet.NaturalHeight(), NoteView.DesignWidth * 0.42, Layout.PhotoMaxHeight / u);
+            sheet.Height = height;
+            item.PixelWidth = (int)(NoteView.DesignWidth * 100);
+            item.PixelHeight = (int)(height * 100);
+            Photo.Background = null;
+            Photo.BorderThickness = new Thickness(0);
+            Photo.Child = new Viewbox { Child = sheet, Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill };
+        }
+        else
+        {
+            PhotoBrush.ImageSource = item.Thumb;
+        }
+        PlayBadge.Visibility = item.Kind == PeggedKind.Recording ? Visibility.Visible : Visibility.Collapsed;
         Pin.Pinned = item.Pinned;
         ApplySize();
 
@@ -69,6 +87,8 @@ public sealed partial class CardView : UserControl
         Photo.Height = ph;
         Photo.Margin = new Thickness(inset, top + inset, 0, 0);
 
+        PlayBadge.Margin = new Thickness(inset + pw / 2 - 14, top + inset + ph / 2 - 14, 0, 0);
+
         // It swings and grows from the top of its clip.
         _body.CenterPoint = new Vector3((float)(cw / 2), 0, 0);
     }
@@ -100,7 +120,23 @@ public sealed partial class CardView : UserControl
         _body.Opacity = 0;
         _body.StartAnimation("Opacity", Motion.Ease(_c, 1f, 0.28, Motion.EaseOut(_c)));
         _body.StartAnimation("Translation.Y", Motion.Spring(_c, 0.42f, 0.72f, 0f, initial: -46f));
-        _body.StartAnimation("RotationAngleInDegrees", Motion.Physical(_c, 46f, 2.6f, tilt, initial: tilt + 16f));
+        _body.StartAnimation("RotationAngleInDegrees", Motion.Swing(_c, 46f, 2.6f, tilt, 0f, from: tilt + 16f));
+    }
+
+    /// Waits out of sight while the capture flies in to take its place.
+    public void HideForFlight()
+    {
+        _body.RotationAngleInDegrees = (float)Item.Tilt;
+        _body.Opacity = 0;
+    }
+
+    /// The capture has reached the line: the real card takes over, with a
+    /// small sway from rest rather than a jump.
+    public void Land()
+    {
+        Item.Flying = false;
+        _body.Opacity = 1;
+        Nudge(2.2f);
     }
 
     /// A small push that swings it out and lets it settle.
@@ -108,14 +144,22 @@ public sealed partial class CardView : UserControl
     {
         if (!_lineIsDown() || Item.Falling) return;
         _body.StartAnimation("RotationAngleInDegrees",
-            Motion.Physical(_c, 38f, 2.4f, (float)Item.Tilt, velocity: Motion.ImpulseFor(degrees)));
+            Motion.Swing(_c, 38f, 2.4f, (float)Item.Tilt, Motion.ImpulseFor(degrees)));
     }
 
     /// A gust reaches each photo a moment apart, and each sways its own way.
     public async void Breeze()
     {
-        await Task.Delay(s_random.Next(0, 350));
-        Nudge(1.6f + (float)s_random.NextDouble() * 1.8f);
+        try
+        {
+            await Task.Delay(s_random.Next(0, 350));
+            Nudge(1.6f + (float)s_random.NextDouble() * 1.8f);
+        }
+        catch (Exception e)
+        {
+            // A gust is never worth stopping the app for.
+            Log.Write($"Breeze failed: {e.Message}");
+        }
     }
 
     private void Hover(bool on)

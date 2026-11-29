@@ -90,15 +90,18 @@ src/HangItOut/
 - [x] Empty state: "Take a screenshot and it will hang here"
 
 ### Milestone 2 — what hangs
-- [ ] Screenshots folder watcher, hang instantly
-- [ ] Handle screenshots: move into our inbox, restore on quit / turn off
-- [ ] Copy each screenshot to the clipboard as it hangs
-- [ ] Screen recordings with a play button, first frame as thumbnail
-- [ ] Extra watched folders
-- [ ] Hang what you copy: images, text (note), links (site + path), each toggleable
-- [ ] Never keep private clipboard data; never re-hang what we copied ourselves
-- [ ] Keep on line: as many as fit / N photos
-- [ ] Capture flight animation
+- [x] Screenshots folder watcher, hang once the file is whole
+- [x] Handle screenshots: new captures move into our inbox (no Windows settings changed, nothing to restore)
+- [x] Line saved and restored across launches
+- [x] Copy each screenshot to the clipboard as it hangs (image + file, marked as ours)
+- [x] Screen recordings with a play button, first frame as thumbnail
+- [x] Extra watched folders
+- [x] Hang what you copy: images, text (note), links (site + path), each toggleable
+- [x] Never keep private clipboard data; never re-hang what we copied ourselves
+- [x] Keep on line: as many as fit / 25 / 50 / 100, mouse wheel scrolls — scrolling untested
+- [x] Capture flight animation
+- [x] Swings never clipped: region covers the whole strip while anything sways
+- [x] Swings are exact damped-spring keyframes that end once invisible (compositor rests between gusts)
 
 ### Milestone 3 — gestures
 - [ ] Click copies (notes copy styled text); "Copied" badge

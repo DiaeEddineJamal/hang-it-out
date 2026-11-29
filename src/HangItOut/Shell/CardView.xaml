@@ -26,6 +26,14 @@
             </Border.Background>
         </Border>
 
+        <!-- A recording says so with a play button over its first frame. -->
+        <Grid x:Name="PlayBadge" Visibility="Collapsed" Width="28" Height="28"
+              HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
+            <Ellipse Fill="{ThemeResource CardFrameFill}" Stroke="{StaticResource GlassEdge}" StrokeThickness="0.75" />
+            <FontIcon Glyph="&#xF5B0;" FontSize="11" Margin="2,0,0,0"
+                      Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+        </Grid>
+
         <local:Clothespin x:Name="Pin" HorizontalAlignment="Center" VerticalAlignment="Top" />
     </Grid>
 </UserControl>

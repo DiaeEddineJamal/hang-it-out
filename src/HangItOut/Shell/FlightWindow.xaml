@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="HangItOut.Shell.FlightWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Hang It Out flight">
+
+    <!-- The flying card is drawn with compositor visuals hung on this canvas. -->
+    <Canvas x:Name="Stage" />
+</Window>

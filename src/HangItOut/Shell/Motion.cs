@@ -23,6 +23,44 @@ internal static class Motion
         return a;
     }
 
+    /// A photo swinging on its clip: the exact motion of a lightly damped
+    /// spring (stiffness k, damping c, unit mass) from wherever it is now,
+    /// given a push of <paramref name="velocity"/> degrees per second, as
+    /// keyframes. Unlike a natural-motion spring it ends as soon as the
+    /// swing is too small to see, so the compositor can rest between gusts.
+    public static ScalarKeyFrameAnimation Swing(Compositor c, float stiffness, float damping, float rest,
+                                                float velocity, float? from = null)
+    {
+        double w0 = Math.Sqrt(stiffness), zeta = damping / (2 * w0);
+        double decay = zeta * w0, wd = w0 * Math.Sqrt(1 - zeta * zeta);
+        // Long enough for the biggest swing (16°, a new arrival plus a push)
+        // to fall under 0.03°.
+        var amplitude = Math.Abs(velocity) / wd + 16;
+        var seconds = Math.Clamp(Math.Log(amplitude / 0.03) / decay, 1.5, 6);
+        const int PerSecond = 30;
+        var steps = (int)(seconds * PerSecond);
+
+        // Plain decimals in brackets: the expression language reads neither
+        // exponents nor a sign straight after an operator.
+        static string N(double v) => "(" + v.ToString("0.000000", System.Globalization.CultureInfo.InvariantCulture) + ")";
+
+        var a = c.CreateScalarKeyFrameAnimation();
+        var start = from is float f ? N(f) : "this.StartingValue";
+        var linear = c.CreateLinearEasingFunction();
+        for (var i = 1; i <= steps; i++)
+        {
+            var t = i / (double)PerSecond;
+            var e = Math.Exp(-decay * t);
+            // Response to the starting offset (released from rest) and to the push.
+            var fromOffset = e * (Math.Cos(wd * t) + decay / wd * Math.Sin(wd * t));
+            var fromPush = velocity * e * Math.Sin(wd * t) / wd;
+            a.InsertExpressionKeyFrame(i / (float)steps,
+                $"{N(rest)} + ({start} - {N(rest)}) * {N(fromOffset)} + {N(fromPush)}", linear);
+        }
+        a.Duration = TimeSpan.FromSeconds(steps / (double)PerSecond);
+        return a;
+    }
+
     /// A spring described the way SwiftUI's spring(response:dampingFraction:) is.
     public static SpringScalarNaturalMotionAnimation Spring(Compositor c, float response, float dampingFraction,
                                                            float final, float? initial = null)
