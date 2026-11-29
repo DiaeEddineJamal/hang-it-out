@@ -55,7 +55,7 @@ public partial class App : Application
             return 1;
         });
 
-        _tray = new TrayIcon(0);
+        _tray = new TrayIcon(AppIcon.Small());
         _tray.ToggleRequested += _window.Toggle;
         _tray.MenuRequested += (x, y) =>
         {
@@ -112,6 +112,7 @@ public partial class App : Application
         }
 #endif
         if (!argv.Contains("--no-welcome")) _ = WelcomeAsync();
+        if (!_window.IsRevealed) _window.RestSoon();
     }
 
     private void WireWindows()

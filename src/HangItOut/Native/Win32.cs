@@ -39,6 +39,19 @@ internal static unsafe partial class Win32
     [LibraryImport("user32.dll", EntryPoint = "GetKeyNameTextW")]
     public static partial int GetKeyNameText(int lParam, char* buffer, int size);
 
+    [LibraryImport("user32.dll")]
+    public static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32.dll", EntryPoint = "LoadImageW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint LoadImage(nint instance, string name, uint type, int cx, int cy, uint flags);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint GetCurrentProcess();
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetProcessWorkingSetSizeEx(nint process, nint minimum, nint maximum, uint flags);
+
     public const uint WM_COPYDATA = 0x004A;
 
     [StructLayout(LayoutKind.Sequential)]

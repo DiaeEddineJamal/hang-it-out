@@ -104,6 +104,10 @@ public sealed partial class LineWindow : Window
         _hideTimer.IsRepeating = false;
         _hideTimer.Interval = TimeSpan.FromSeconds(0.3);
         _hideTimer.Tick += (_, _) => { if (!_revealed) AppWindow.Hide(); };
+        _restTimer = queue.CreateTimer();
+        _restTimer.IsRepeating = false;
+        _restTimer.Interval = TimeSpan.FromSeconds(4);
+        _restTimer.Tick += (_, _) => Rest();
         _regionTimer = queue.CreateTimer();
         _regionTimer.IsRepeating = false;
         _regionTimer.Tick += (_, _) => ApplyRegion();
@@ -256,6 +260,21 @@ public sealed partial class LineWindow : Window
         PlaceOn(_monitor);
         if (!_revealed) _stage.Properties.InsertVector3("Translation", new Vector3(0, (float)Layout.HiddenOffset, 0));
     }
+
+    private readonly DispatcherQueueTimer _restTimer;
+
+    /// Put away and left alone for a moment, the app hands the memory it is
+    /// not using back to Windows. It stays reserved, so the line comes back
+    /// as quickly as ever; it just is not held in RAM while nobody looks.
+    private void Rest()
+    {
+        if (_revealed) return;
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false, compacting: true);
+        Win32.SetProcessWorkingSetSizeEx(Win32.GetCurrentProcess(), -1, -1, 0);
+    }
+
+    /// Called at launch, once everything has hung, to start at rest.
+    internal void RestSoon() => _restTimer.Start();
 
     /// The monitor the line hangs on.
     internal nint Monitor => _monitor;
@@ -476,7 +495,18 @@ public sealed partial class LineWindow : Window
 
         if (!_revealed)
         {
+            _restTimer.Stop();
             Log.Write($"Reveal peek={peekFor} onPurpose={onPurpose}");
+#if DEBUG
+            // How long until the first frame reaches the screen.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            void FirstFrame(object? s, object e)
+            {
+                Microsoft.UI.Xaml.Media.CompositionTarget.Rendering -= FirstFrame;
+                Log.Write($"First frame after reveal: {clock.Elapsed.TotalMilliseconds:N0} ms");
+            }
+            Microsoft.UI.Xaml.Media.CompositionTarget.Rendering += FirstFrame;
+#endif
             _revealed = true;
             if (monitor != _monitor || !AppWindow.IsVisible) PlaceOn(monitor);
             HoldWholeStrip(0.7);
@@ -518,6 +548,7 @@ public sealed partial class LineWindow : Window
         _wholeStrip = true;
         _stage.StartAnimation("Translation.Y", Motion.Ease(_c, (float)Layout.HiddenOffset, 0.22, Motion.EaseIn(_c)));
         _hideTimer.Start();
+        _restTimer.Start();
     }
 
     public void Toggle()

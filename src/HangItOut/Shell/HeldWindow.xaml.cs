@@ -39,6 +39,7 @@ public sealed partial class HeldWindow : Window
         ToolTipService.SetToolTip(HangBack, Loc.T("Hang back"));
         SystemBackdrop = new DesktopAcrylicBackdrop();
         ExtendsContentIntoTitleBar = true;
+        AppIcon.Apply(AppWindow);
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {

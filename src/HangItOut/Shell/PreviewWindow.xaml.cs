@@ -22,6 +22,7 @@ public sealed partial class PreviewWindow : Window
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBar);
+        AppIcon.Apply(AppWindow);
 
         void Key(VirtualKey key, Action action)
         {

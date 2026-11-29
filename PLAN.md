@@ -10,12 +10,25 @@ A read-only copy of the original lives in `reference/tendedero` (git-ignored).
 
 | Piece | Choice |
 |---|---|
-| Language / runtime | C# 14, .NET 10 (LTS), Native AOT for release builds |
+| Language / runtime | C# 14, .NET 10 (LTS); published self-contained, ReadyToRun, partially trimmed; Native AOT opt-in |
 | UI | WinUI 3 (Windows App SDK 2.x), Fluent, Mica / Acrylic |
-| Animation | `Microsoft.UI.Composition` visual layer: spring animations run on the compositor thread, so swinging costs ~0 CPU |
-| Packaging | Single-project MSIX (identity needed for Share, Explorer menu, StartupTask); unpackaged for dev runs |
-| Settings | `ApplicationData.LocalSettings`, same keys as the original |
-| Strings | `.resw` per language, ported from the original's 15 `.lproj` files |
+| Animation | `Microsoft.UI.Composition` visual layer: springs and keyframes run on the compositor thread |
+| Packaging | Unpackaged (per-user registry for the Explorer item and sign-in); MSIX later for the Windows 11 first-level menu |
+| Settings | JSON in %LOCALAPPDATA%\HangItOut (source-generated, AOT-safe) |
+| Strings | English in code, 14 JSON translation tables embedded in the app |
+
+## Measured (Milestone 5, published build)
+
+| | |
+|---|---|
+| Ready after launch | ~0.5–1.1 s |
+| Tucked away, idle | 0 ms CPU per 10 s; 4–9 MB working set (unused memory handed back to Windows after 4 s), ~100 MB private (reserved, mostly WinUI's engine) |
+| Line down | ~43 MB working set; ~4% of one core while the breeze sways, ~0 when still |
+| First frame after coming down | 6–24 ms, rested or not |
+| On disk | ~156 MB (self-contained: .NET runtime and Windows App SDK included) |
+
+Native AOT is configured (`-p:PublishAot=true`) but not yet built: it needs the
+Visual Studio C++ build tools, whose installer asks for administrator rights.
 
 ## Measured (Milestone 1, Release build, JIT)
 
@@ -128,9 +141,12 @@ src/HangItOut/
 - [x] Sounds: a tink on hang and a pop on letting go, synthesised in code
 
 ### Milestone 5 — ship
-- [ ] Own icon (the Tendedero icon is not licensed)
-- [ ] Native AOT release build, MSIX, signing
-- [ ] LICENSE with the original MIT notice
+- [x] Own icon, drawn in code (tools/make-icon.ps1): tray, exe, every window
+- [x] Published build: self-contained, ReadyToRun, partially trimmed; includes the app's XAML resources (EnableMsixTooling)
+- [x] Rests when tucked: hands unused memory back to Windows (4–9 MB in RAM), no slower to come down
+- [ ] Native AOT build — needs the VS C++ build tools (admin install)
+- [ ] MSIX package and signing — needs a signing certificate; would put "Hang on Hang It Out" in Windows 11's first-level menu
+- [x] THIRD-PARTY-NOTICES.md with the original MIT notice; README; licence for Hang It Out itself left to the owner
 
 ## Licence notes
 

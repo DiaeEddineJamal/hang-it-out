@@ -26,6 +26,7 @@ public sealed partial class TrimWindow : Window
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBar);
+        AppIcon.Apply(AppWindow);
         Caption.Text = Loc.F("Trim %@", Path.GetFileName(item.Path));
         Title = Loc.T("Trim recording");
         StartsAt.Text = Loc.T("Starts at");

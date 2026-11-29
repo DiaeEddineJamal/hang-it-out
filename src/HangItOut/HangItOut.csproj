@@ -9,6 +9,7 @@
     <RootNamespace>HangItOut</RootNamespace>
     <AssemblyName>HangItOut</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\HangItOut.ico</ApplicationIcon>
     <Platforms>x64;ARM64</Platforms>
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
@@ -17,6 +18,8 @@
     <UseWinUI>true</UseWinUI>
     <!-- Dev runs are unpackaged; the MSIX is produced at release time. -->
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Puts the app's compiled XAML and resource index in published builds too. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
 
     <!-- Our own Main: a second launch hands its files to the running app. -->
@@ -31,15 +34,24 @@
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
+  <!-- Published builds carry their own runtime, are precompiled for a quick
+       start and trimmed of unused framework code. WinUI loads some types by
+       name, so trimming is partial. Native AOT (smaller and lighter still)
+       needs the Visual Studio C++ build tools: publish with -p:PublishAot=true. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <PublishAot>true</PublishAot>
+    <SelfContained>true</SelfContained>
+    <PublishReadyToRun Condition="'$(PublishAot)' != 'true'">true</PublishReadyToRun>
     <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode Condition="'$(PublishAot)' != 'true'">partial</TrimMode>
     <OptimizationPreference>Size</OptimizationPreference>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- The app's words in each language, looked up by their English. -->
     <EmbeddedResource Include="Strings\*.json" LogicalName="HangItOut.Strings.%(Filename).json" />
+    <!-- The icon, drawn by tools\make-icon.ps1, for the tray and the windows. -->
+    <Content Include="Assets\HangItOut.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
