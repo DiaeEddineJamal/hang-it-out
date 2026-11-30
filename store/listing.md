@@ -125,7 +125,7 @@ Copyright (c) 2026 Luziv
 ## Additional license terms
 
 ```
-Hang It Out is free and open source under the MIT License: https://github.com/DiaeEddineJamal/hang-it-out/blob/master/LICENSE
+Hang It Out's source code is available under the MIT License: https://github.com/DiaeEddineJamal/hang-it-out/blob/master/LICENSE
 ```
 
 ## Privacy policy URL
@@ -148,7 +148,7 @@ https://github.com/DiaeEddineJamal/hang-it-out/issues
 
 ## Pricing and availability
 
-Free. All markets. Windows 11 desktop only (the package already says so).
+USD 5.99 base price with a free trial, all 240 markets (set by the owner). Windows 11 desktop only; "Let Microsoft decide" for future device families is off.
 
 ## Age ratings questionnaire
 
