@@ -148,7 +148,7 @@ https://github.com/DiaeEddineJamal/hang-it-out/issues
 
 ## Pricing and availability
 
-USD 5.99 base price with a free trial, all 240 markets (set by the owner). Windows 11 desktop only; "Let Microsoft decide" for future device families is off.
+Free, no trial, all 240 markets (switched from USD 5.99 because a paid app needs a tax and payout profile first). Windows 11 desktop only; "Let Microsoft decide" for future device families is off. Submitted for certification on 30 November 2026.
 
 ## Age ratings questionnaire
 
