@@ -68,7 +68,7 @@ Photos come forward and lean towards your pointer as you hover, with light movin
 <td valign="top">
 
 **🔒 Private by design**<br>
-No account, no network, no analytics. Everything stays on your PC.
+No account, no network, no analytics. Everything stays on your PC. ([Privacy policy](PRIVACY.md))
 
 </td>
 <td valign="top">
@@ -134,7 +134,7 @@ With the Visual Studio Build Tools and their C++ workload installed, this is a N
 powershell -NoProfile -File tools\make-msix.ps1
 ```
 
-builds `artifacts\msix\HangItOut-<version>-x64.msix`. Installed from the package, "Hang on Hang It Out" joins Windows 11's own right-click menu (a small native command in `src\HangItOut.Shell`), opening at sign-in becomes a startup task you can also switch in Settings › Apps › Startup, and `hangitout` works in any terminal. Pass `-Pfx` and `-PfxPassword` (or `-Thumbprint`) to sign with your certificate; without one, the script signs with a self-signed test certificate, which installs only where that certificate is trusted. `-Register` installs the unpacked build for testing when Developer Mode is on.
+builds `artifacts\msix\HangItOut-<version>-x64.msix`. Installed from the package, "Hang on Hang It Out" joins Windows 11's own right-click menu (a small native command in `src\HangItOut.Shell`), opening at sign-in becomes a startup task you can also switch in Settings › Apps › Startup, and `hangitout` works in any terminal. Pass `-Pfx` and `-PfxPassword` (or `-Thumbprint`) to sign with your certificate; without one, the script signs with a self-signed test certificate, which installs only where that certificate is trusted. `-Register` installs the unpacked build for testing when Developer Mode is on. For the Microsoft Store, `-Store` with the identity from Partner Center builds the unsigned package the Store signs; [store/listing.md](store/listing.md) has the steps, the listing text and the screenshots.
 
 The artwork lives in `art\`; `tools\make-icon.ps1` turns it into the app's icon. [PLAN.md](PLAN.md) explains how the app is put together and what was measured.
 

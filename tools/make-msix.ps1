@@ -7,6 +7,11 @@
 #   powershell -NoProfile -File tools\make-msix.ps1 -Thumbprint <sha1>    # from the certificate store
 #   powershell -NoProfile -File tools\make-msix.ps1 -Register             # also install the build for testing
 #
+# For the Microsoft Store, use the identity Partner Center gives the app
+# (Product management > Product identity); the Store signs the package:
+#   powershell -NoProfile -File tools\make-msix.ps1 -Store -IdentityName <Package/Identity/Name> `
+#     -Publisher "CN=<Package/Identity/Publisher>" -PublisherName "<Package/Properties/PublisherDisplayName>"
+#
 # The package's publisher must be the signing certificate's subject. Without
 # a certificate, a self-signed test one for -Publisher is made (once) in your
 # certificate store; a package signed with it installs only where that
@@ -14,13 +19,15 @@
 # unpacked build directly, which Developer Mode allows without trusting it.
 param(
   [string]$Version,
+  [string]$IdentityName = 'HangItOut',
   [string]$Publisher = 'CN=Luziv',
   [string]$PublisherName = 'Luziv',
   [string]$Pfx,
   [string]$PfxPassword,
   [string]$Thumbprint,
   [string]$TimestampUrl,
-  [switch]$Register
+  [switch]$Register,
+  [switch]$Store
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -86,19 +93,25 @@ $kinds = '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.heic', '.tif', '.ti
 $items = ($kinds | ForEach-Object {
   "            <desktop5:ItemType Type=""$_""><desktop5:Verb Id=""HangItOut"" Clsid=""820D7DB4-97DA-4311-A2A7-2DFECDC7BEA1"" /></desktop5:ItemType>" }) -join "`r`n"
 $manifest = (Get-Content -Raw -Encoding UTF8 (Join-Path $root 'packaging\AppxManifest.xml')).
-  Replace('$VERSION$', $packageVersion).Replace('$PUBLISHERNAME$', [Security.SecurityElement]::Escape($PublisherName)).
+  Replace('$VERSION$', $packageVersion).Replace('$IDENTITYNAME$', [Security.SecurityElement]::Escape($IdentityName)).Replace('$PUBLISHERNAME$', [Security.SecurityElement]::Escape($PublisherName)).
   Replace('$PUBLISHER$', [Security.SecurityElement]::Escape($Publisher)).Replace('$ITEMTYPES$', $items)
 [IO.File]::WriteAllText((Join-Path $layout 'AppxManifest.xml'), $manifest, (New-Object Text.UTF8Encoding $false))
 
 if ($Register) {
   "Installing the unpacked build for testing (Developer Mode)..."
-  Get-AppxPackage -Name HangItOut | Remove-AppxPackage
+  Get-AppxPackage -Name $IdentityName | Remove-AppxPackage
   Add-AppxPackage -Register (Join-Path $layout 'AppxManifest.xml')
 }
 
-$msix = Join-Path $work "HangItOut-$Version-x64.msix"
+$msix = Join-Path $work ("HangItOut-$Version-x64" + $(if ($Store) { '-store' } else { '' }) + '.msix')
 & $makeappx pack /o /h SHA256 /d $layout /p $msix | Where-Object { $_ -notmatch 'as a payload file' } | Out-Host
 if ($LASTEXITCODE) { throw 'makeappx failed.' }
+
+if ($Store) {
+  # Partner Center signs what it publishes: upload this file as it is.
+  "Built $msix ($([Math]::Round((Get-Item $msix).Length / 1MB, 1)) MB) for the Microsoft Store, unsigned."
+  return
+}
 
 # Signing.
 $sign = @('sign', '/fd', 'SHA256')

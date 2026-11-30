@@ -209,7 +209,8 @@ src/HangItOut/
 - [x] Native AOT build, the default publish: tested end to end (text recognition, hand-off, folder watching, clipboard notes, search, Fluent and translated menus, first-run dialog)
 - [x] Search and held windows: no caption buttons drawn over the content (title bar height collapsed)
 - [x] MSIX package (tools/make-msix.ps1): Windows 11 menu command, startup task, terminal alias; tested installed
-- [ ] Trusted signing for the MSIX (certificate or Microsoft Store)
+- [x] Microsoft Store ready: `-Store` builds (identity from Partner Center, unsigned; the Store signs), PRIVACY.md, store/listing.md, store/screenshots
+- [ ] Publish on the Microsoft Store: needs the owner's Partner Center account and reserved name
 - [x] MIT licence (LICENSE); THIRD-PARTY-NOTICES.md keeps the original MIT notice; README
 
 ## Licence notes
