@@ -12,6 +12,12 @@
    ```
 
    This makes `artifacts\msix\HangItOut-<version>-x64-store.msix`, unsigned: the Store signs it.
+
+   Hang It Out's own identity, reserved on 30 November 2026:
+
+   ```powershell
+   powershell -NoProfile -File tools\make-msix.ps1 -Store -IdentityName "Luziv.HangItOut" -Publisher "CN=6F4D02D4-36A7-43FE-BD8E-D6AF88CD84CD" -PublisherName "Luziv"
+   ```
 5. **Create a submission** and fill in each page from the sections below: *Pricing and availability*, *Properties*, *Age ratings*, *Packages* (upload the `.msix`), *Store listings* (English), *Submission options* (the `runFullTrust` justification).
 6. **Submit.** Certification usually takes one to three business days. For an update, raise `<Version>` in `src/HangItOut/HangItOut.csproj`, rebuild with step 4 and create a new submission.
 
