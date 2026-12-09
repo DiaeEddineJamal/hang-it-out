@@ -98,7 +98,7 @@ screenshot
 clipboard
 screenshot manager
 clipboard history
-snipping tool
+screen capture
 productivity
 shelf
 ```
@@ -148,7 +148,7 @@ https://github.com/DiaeEddineJamal/hang-it-out/issues
 
 ## Pricing and availability
 
-Free, no trial, all 240 markets (switched from USD 5.99 because a paid app needs a tax and payout profile first). Windows 11 desktop only; "Let Microsoft decide" for future device families is off. Submitted for certification on 30 November 2026.
+Free, no trial, all 240 markets (switched from USD 5.99 because a paid app needs a tax and payout profile first). Windows 11 desktop only; "Let Microsoft decide" for future device families is off. Submitted for certification on 30 November 2026; failed only on policy 10.1.3 (the keyword "snipping tool" names a Microsoft product), keyword replaced with "screen capture" and resubmitted on 9 December 2026. Keywords must not name other publishers' products.
 
 ## Age ratings questionnaire
 
